@@ -1,0 +1,30 @@
+{
+  "thresholds": [
+    0.44999999999999996,
+    0.19999999999999998,
+    0.35,
+    0.35,
+    0.44999999999999996,
+    0.44999999999999996,
+    0.3,
+    0.5,
+    0.5,
+    0.5499999999999999,
+    0.39999999999999997,
+    0.35
+  ],
+  "classes": [
+    "ambiguous_requirements",
+    "business_requirements",
+    "contradictions_conflicts",
+    "data_integration_workflows",
+    "functional_requirements",
+    "missing_information_dependencies",
+    "negation_conditions_constraints",
+    "non_functional_requirements",
+    "performance_scalability_reliability",
+    "security_privacy",
+    "technical_requirements",
+    "ui_ux_requirements"
+  ]
+}

@@ -1,0 +1,342 @@
+{
+  "status": "evaluated-provisional",
+  "model_version": "briefready-nlp-offline-v1-seed42-22434e2f43b6",
+  "test_records": 72,
+  "test_source_groups": 36,
+  "source_group_leakage": 0,
+  "category": {
+    "subset_accuracy": 0.4027777777777778,
+    "hamming_loss": 0.05555555555555555,
+    "macro_f1": 0.5074675324675325,
+    "micro_f1": 0.5555555555555556,
+    "precision_micro": 0.8333333333333334,
+    "recall_micro": 0.4166666666666667,
+    "per_label": {
+      "ambiguous_requirements": {
+        "precision": 1.0,
+        "recall": 0.8333333333333334,
+        "f1": 0.9090909090909091,
+        "support": 6
+      },
+      "business_requirements": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 6
+      },
+      "contradictions_conflicts": {
+        "precision": 1.0,
+        "recall": 0.16666666666666666,
+        "f1": 0.2857142857142857,
+        "support": 6
+      },
+      "data_integration_workflows": {
+        "precision": 0.8333333333333334,
+        "recall": 0.8333333333333334,
+        "f1": 0.8333333333333334,
+        "support": 6
+      },
+      "functional_requirements": {
+        "precision": 1.0,
+        "recall": 0.16666666666666666,
+        "f1": 0.2857142857142857,
+        "support": 6
+      },
+      "missing_information_dependencies": {
+        "precision": 0.5,
+        "recall": 0.3333333333333333,
+        "f1": 0.4,
+        "support": 6
+      },
+      "negation_conditions_constraints": {
+        "precision": 0.3333333333333333,
+        "recall": 0.16666666666666666,
+        "f1": 0.2222222222222222,
+        "support": 6
+      },
+      "non_functional_requirements": {
+        "precision": 1.0,
+        "recall": 0.3333333333333333,
+        "f1": 0.5,
+        "support": 6
+      },
+      "performance_scalability_reliability": {
+        "precision": 1.0,
+        "recall": 0.3333333333333333,
+        "f1": 0.5,
+        "support": 6
+      },
+      "security_privacy": {
+        "precision": 0.6666666666666666,
+        "recall": 0.3333333333333333,
+        "f1": 0.4444444444444444,
+        "support": 6
+      },
+      "technical_requirements": {
+        "precision": 1.0,
+        "recall": 0.8333333333333334,
+        "f1": 0.9090909090909091,
+        "support": 6
+      },
+      "ui_ux_requirements": {
+        "precision": 1.0,
+        "recall": 0.6666666666666666,
+        "f1": 0.8,
+        "support": 6
+      }
+    }
+  },
+  "intent": {
+    "subset_accuracy": 0.3333333333333333,
+    "hamming_loss": 0.019290123456790122,
+    "macro_f1": 0.3537037037037037,
+    "micro_f1": 0.5,
+    "precision_micro": 0.8928571428571429,
+    "recall_micro": 0.3472222222222222,
+    "per_label": {
+      "add_or_change_feature": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 2
+      },
+      "automate_workflow": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 2
+      },
+      "clarify_requirement": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 2
+      },
+      "compare_or_evaluate_options": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 2
+      },
+      "configure_deployment_or_infrastructure": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 2
+      },
+      "configure_notifications": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 2
+      },
+      "configure_payment_or_checkout": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 2
+      },
+      "define_acceptance_criteria": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 2
+      },
+      "define_api_or_webhook": {
+        "precision": 1.0,
+        "recall": 0.5,
+        "f1": 0.6666666666666666,
+        "support": 2
+      },
+      "define_approval_or_escalation": {
+        "precision": 0.3333333333333333,
+        "recall": 0.5,
+        "f1": 0.4,
+        "support": 2
+      },
+      "define_authentication_or_authorization": {
+        "precision": 1.0,
+        "recall": 0.5,
+        "f1": 0.6666666666666666,
+        "support": 2
+      },
+      "define_budget_or_pricing": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 2
+      },
+      "define_business_goal": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 2
+      },
+      "define_business_rule": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 2
+      },
+      "define_compliance_or_audit": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 2
+      },
+      "define_reliability_or_recovery": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 2
+      },
+      "define_reporting_or_analytics": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 2
+      },
+      "define_schedule_or_deadline": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 2
+      },
+      "define_scope_or_constraint": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 2
+      },
+      "design_ui_or_interaction": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 2
+      },
+      "express_dependency": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 2
+      },
+      "handle_errors_or_exceptions": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 2
+      },
+      "import_or_export_data": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 2
+      },
+      "improve_accessibility": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 2
+      },
+      "integrate_external_service": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 2
+      },
+      "manage_content_or_media": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 2
+      },
+      "manage_data_or_storage": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 2
+      },
+      "protect_privacy_or_data": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 2
+      },
+      "protect_security": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 2
+      },
+      "remove_or_disable_feature": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 2
+      },
+      "resolve_requirement_conflict": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 2
+      },
+      "specify_conditional_behavior": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 2
+      },
+      "specify_performance": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 2
+      },
+      "specify_scalability_or_availability": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 2
+      },
+      "specify_technology_or_platform": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 2
+      },
+      "state_exclusion": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 2
+      }
+    }
+  },
+  "per_language": {
+    "english": {
+      "n": 36,
+      "category_subset_accuracy": 0.3611111111111111,
+      "category_macro_f1": 0.47222222222222227,
+      "category_micro_f1": 0.5283018867924528,
+      "intent_subset_accuracy": 0.3333333333333333,
+      "intent_macro_f1": 0.35185185185185186,
+      "intent_micro_f1": 0.5098039215686274
+    },
+    "hinglish": {
+      "n": 36,
+      "category_subset_accuracy": 0.4444444444444444,
+      "category_macro_f1": 0.525,
+      "category_micro_f1": 0.5818181818181818,
+      "intent_subset_accuracy": 0.3333333333333333,
+      "intent_macro_f1": 0.3333333333333333,
+      "intent_micro_f1": 0.4897959183673469
+    }
+  },
+  "test_annotation_status": [
+    "candidate"
+  ],
+  "test_provenance": [
+    "synthetic_human_authored_challenge"
+  ],
+  "warning": "Synthetic, template-generated candidate benchmark. Not a human-reviewed real-world accuracy estimate."
+}

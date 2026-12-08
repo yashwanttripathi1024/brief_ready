@@ -1,0 +1,334 @@
+{
+  "status": "evaluated-provisional",
+  "model_version": "briefready-nlp-offline-v1-seed42-22434e2f43b6",
+  "test_records": 2996,
+  "test_source_groups": 108,
+  "source_group_leakage": 0,
+  "category": {
+    "macro_f1": 1.0,
+    "micro_f1": 1.0,
+    "precision_micro": 1.0,
+    "recall_micro": 1.0,
+    "per_label": {
+      "ambiguous_requirements": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 248
+      },
+      "business_requirements": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 249
+      },
+      "contradictions_conflicts": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 252
+      },
+      "data_integration_workflows": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 251
+      },
+      "functional_requirements": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 250
+      },
+      "missing_information_dependencies": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 251
+      },
+      "negation_conditions_constraints": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 248
+      },
+      "non_functional_requirements": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 251
+      },
+      "performance_scalability_reliability": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 246
+      },
+      "security_privacy": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 251
+      },
+      "technical_requirements": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 250
+      },
+      "ui_ux_requirements": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 249
+      }
+    }
+  },
+  "intent": {
+    "macro_f1": 1.0,
+    "micro_f1": 1.0,
+    "precision_micro": 1.0,
+    "recall_micro": 1.0,
+    "per_label": {
+      "add_or_change_feature": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 84
+      },
+      "automate_workflow": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 83
+      },
+      "clarify_requirement": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 83
+      },
+      "compare_or_evaluate_options": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 82
+      },
+      "configure_deployment_or_infrastructure": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 82
+      },
+      "configure_notifications": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 84
+      },
+      "configure_payment_or_checkout": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 83
+      },
+      "define_acceptance_criteria": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 83
+      },
+      "define_api_or_webhook": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 84
+      },
+      "define_approval_or_escalation": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 84
+      },
+      "define_authentication_or_authorization": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 83
+      },
+      "define_budget_or_pricing": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 82
+      },
+      "define_business_goal": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 83
+      },
+      "define_business_rule": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 84
+      },
+      "define_compliance_or_audit": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 84
+      },
+      "define_reliability_or_recovery": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 81
+      },
+      "define_reporting_or_analytics": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 83
+      },
+      "define_schedule_or_deadline": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 84
+      },
+      "define_scope_or_constraint": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 82
+      },
+      "design_ui_or_interaction": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 83
+      },
+      "express_dependency": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 83
+      },
+      "handle_errors_or_exceptions": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 84
+      },
+      "import_or_export_data": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 84
+      },
+      "improve_accessibility": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 84
+      },
+      "integrate_external_service": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 84
+      },
+      "manage_content_or_media": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 82
+      },
+      "manage_data_or_storage": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 84
+      },
+      "protect_privacy_or_data": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 84
+      },
+      "protect_security": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 84
+      },
+      "remove_or_disable_feature": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 83
+      },
+      "resolve_requirement_conflict": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 84
+      },
+      "specify_conditional_behavior": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 83
+      },
+      "specify_performance": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 82
+      },
+      "specify_scalability_or_availability": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 83
+      },
+      "specify_technology_or_platform": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 84
+      },
+      "state_exclusion": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 83
+      }
+    }
+  },
+  "per_language": {
+    "english": {
+      "n": 1495,
+      "category_macro_f1": 1.0,
+      "category_micro_f1": 1.0,
+      "intent_macro_f1": 1.0,
+      "intent_micro_f1": 1.0
+    },
+    "hinglish": {
+      "n": 1501,
+      "category_macro_f1": 1.0,
+      "category_micro_f1": 1.0,
+      "intent_macro_f1": 1.0,
+      "intent_micro_f1": 1.0
+    }
+  },
+  "test_annotation_status": [
+    "candidate"
+  ],
+  "test_provenance": [
+    "synthetic"
+  ],
+  "warning": "Synthetic, template-generated candidate benchmark. Not a human-reviewed real-world accuracy estimate."
+}

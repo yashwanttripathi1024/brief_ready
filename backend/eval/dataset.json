@@ -1,0 +1,106 @@
+[
+  {
+    "id": "eval-001",
+    "text": "Need a modern website with 5 pages and a contact form. Budget around rs. 50000.",
+    "domain": "website",
+    "expectedItems": ["pages", "features", "budget"],
+    "expectedLabels": { "pages": "confirmed", "budget": "unclear" },
+    "expectedVague": ["modern"]
+  },
+  {
+    "id": "eval-002",
+    "text": "Make a 60 second Instagram reel with stock footage and modern music.",
+    "domain": "video",
+    "expectedItems": ["length", "platform", "footage", "music"],
+    "expectedLabels": { "platform": "confirmed", "length": "confirmed" },
+    "expectedVague": ["modern"]
+  },
+  {
+    "id": "eval-003",
+    "text": "Build me a clean premium website asap. Make it viral.",
+    "domain": "website",
+    "expectedItems": ["deadline", "references"],
+    "expectedVague": ["clean", "premium", "asap", "viral"]
+  },
+  {
+    "id": "eval-004",
+    "text": "Need a website like xyz.com. 3 pages, contact form, blog. Deadline 2026-04-15.",
+    "domain": "website",
+    "expectedItems": ["pages", "features", "deadline", "references"],
+    "expectedLabels": { "deadline": "confirmed" }
+  },
+  {
+    "id": "eval-005",
+    "text": "Bhai jaldi ekdum mast website banao, 5 pages, contact form, login.",
+    "domain": "website",
+    "language": "hinglish",
+    "expectedItems": ["pages", "features", "deadline"],
+    "expectedVague": ["jaldi", "mast", "ekdum"]
+  },
+  {
+    "id": "eval-006",
+    "text": "No, we don't want a login page. Only a contact form.",
+    "domain": "website",
+    "expectedItems": ["features"],
+    "expectedNegation": true
+  },
+  {
+    "id": "eval-007",
+    "text": "If budget allows, maybe add a blog. We need hosting too.",
+    "domain": "website",
+    "expectedItems": ["features", "hosting", "budget"],
+    "expectedOptional": true
+  },
+  {
+    "id": "eval-008",
+    "text": "Make a youtube video, 2 minutes long, with voiceover.",
+    "domain": "video",
+    "expectedItems": ["length", "platform", "music"]
+  },
+  {
+    "id": "eval-009",
+    "text": "Need a professional aesthetic website with minimal design.",
+    "domain": "website",
+    "expectedVague": ["professional", "aesthetic", "minimal"]
+  },
+  {
+    "id": "eval-010",
+    "text": "Affordable website with 4 pages, contact form, social links.",
+    "domain": "website",
+    "expectedItems": ["pages", "features"],
+    "expectedVague": ["affordable"]
+  },
+  {
+    "id": "eval-011",
+    "text": "Clean, premium design. Like apple.com. 2 weeks deadline.",
+    "domain": "website",
+    "expectedItems": ["references", "deadline"],
+    "expectedVague": ["clean", "premium"]
+  },
+  {
+    "id": "eval-012",
+    "text": "Reel for instagram, trending music, deadline next friday, budget rs. 15000.",
+    "domain": "video",
+    "expectedItems": ["platform", "music", "deadline", "budget"]
+  },
+  {
+    "id": "eval-013",
+    "text": "Make it go viral. Modern, sleek, eye-catching. ASAP.",
+    "domain": "website",
+    "expectedVague": ["modern", "sleek", "viral", "asap"]
+  },
+  {
+    "id": "eval-014",
+    "text": "5 page website, blog, contact, login. Budget under 25k. Hosting needed.",
+    "domain": "website",
+    "expectedItems": ["pages", "features", "budget", "hosting"]
+  },
+  {
+    "id": "eval-015",
+    "text": "Ekdum clean mast website banao, contact form, 3 pages, login.",
+    "domain": "website",
+    "language": "hinglish",
+    "expectedItems": ["pages", "features"],
+    "expectedVague": ["ekdum clean", "mast"]
+  }
+]

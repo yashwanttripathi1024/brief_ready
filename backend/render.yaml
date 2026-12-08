@@ -1,0 +1,41 @@
+services:
+  - type: web
+    name: briefready
+    env: docker
+    plan: starter
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 8080
+      - key: HOST
+        value: 0.0.0.0
+      - key: LOG_LEVEL
+        value: info
+      - key: AI_STRATEGY
+        value: dual
+      - key: AI_TIMEOUT_MS
+        value: 12000
+      - key: AI_DAILY_CAP
+        value: 500
+      - key: LOCAL_LLM_ENABLED
+        value: true
+      - key: LOCAL_LLM_PROVIDER
+        value: ollama
+      - key: LOCAL_LLM_BASE_URL
+        value: http://127.0.0.1:11434
+      - key: LOCAL_LLM_MODEL
+        sync: false
+      - key: GEMINI_ENABLED
+        value: true
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.8-flash
+      - key: ML_NLP_ENABLED
+        value: true
+      - key: ML_NLP_SERVICE_URL
+        value: http://127.0.0.1:8090

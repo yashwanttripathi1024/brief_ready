@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "skills": {
+    "emil-design-eng": {
+      "source": "emilkowalski/skills",
+      "sourceType": "github",
+      "skillPath": "skills/emil-design-eng/SKILL.md",
+      "computedHash": "42d95d172a96ae5263556f5ddef5614941c330baf87b50b76bf84cdcef9c6b3d"
+    },
+    "gsap-creative-engineering": {
+      "source": "maessamx/gsap-skill",
+      "sourceType": "github",
+      "skillPath": "skills/gsap-creative-engineering/SKILL.md",
+      "computedHash": "a6a37888e3d024abca1bae301995de484ca0e83f36b03cc185045a28d9ce3499"
+    }
+  }
+}

@@ -1,0 +1,32 @@
+# Secrets and local environment files
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Dependencies and Python environments
+node_modules/
+.venv/
+.venv*/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Build output, reports, logs, and local caches
+dist/
+build/
+coverage/
+.cache/
+*.log
+.DS_Store
+Thumbs.db
+
+# Local IDE files
+.idea/
+.vscode/*
+!.vscode/extensions.json
