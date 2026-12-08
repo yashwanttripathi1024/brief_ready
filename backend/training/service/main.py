@@ -70,10 +70,6 @@ async def health() -> HealthResponse:
         return HealthResponse(status="available", model_version=_classifier.model_version)
     return HealthResponse(status="not_configured", model_version=None)
 
-# Temporary preview diagnostic alias; remove after service routing is verified.
-@app.get("/__classifier-health", response_model=HealthResponse)
-async def classifier_health_diagnostic() -> HealthResponse:
-    return await health()
 
 
 @app.post("/classify", response_model=ClassifierPrediction)
