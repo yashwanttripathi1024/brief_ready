@@ -22,7 +22,21 @@ from .classifier import Classifier
 from .schemas import ClassifyRequest, ClassifierPrediction, HealthResponse
 
 # Disable noisy access logs that may leak request paths.
-logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"))
+# Node's LOG_LEVEL values include "warn", "fatal", and "silent"; Python
+# logging requires "WARNING", "CRITICAL", and numeric levels respectively.
+_raw_log_level = os.environ.get("LOG_LEVEL", "INFO").strip().lower()
+_log_level_aliases = {
+    "trace": "DEBUG",
+    "debug": "DEBUG",
+    "info": "INFO",
+    "warn": "WARNING",
+    "warning": "WARNING",
+    "error": "ERROR",
+    "fatal": "CRITICAL",
+    "critical": "CRITICAL",
+    "silent": "CRITICAL",
+}
+logging.basicConfig(level=_log_level_aliases.get(_raw_log_level, "INFO"))
 
 
 _concurrency_limit = int(os.environ.get("ML_NLP_CONCURRENCY", "4"))
