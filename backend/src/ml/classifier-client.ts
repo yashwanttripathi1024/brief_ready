@@ -64,17 +64,30 @@ export class ClassifierClient {
         );
       });
       if (res.status !== 200) {
+        console.warn('[classifier] health endpoint returned a non-200 status', {
+          status: res.status,
+        });
         this.health = { status: 'unavailable' };
         return this.health;
       }
       const parsed = ClassifierHealthSchema.safeParse(res.body);
       if (!parsed.success) {
+        console.warn('[classifier] health endpoint returned an invalid response');
         this.health = { status: 'unavailable' };
         return this.health;
       }
       this.health = parsed.data;
       return this.health;
-    } catch {
+    } catch (err) {
+      const record = (typeof err === 'object' && err !== null ? err : {}) as Record<string, unknown>;
+      const cause = (typeof record.cause === 'object' && record.cause !== null
+        ? record.cause
+        : {}) as Record<string, unknown>;
+      console.warn('[classifier] health probe failed', {
+        errorName: typeof record.name === 'string' ? record.name : 'unknown',
+        errorCode: typeof cause.code === 'string' ? cause.code
+          : typeof record.code === 'string' ? record.code : 'unknown',
+      });
       this.health = { status: 'unavailable' };
       return this.health;
     }
