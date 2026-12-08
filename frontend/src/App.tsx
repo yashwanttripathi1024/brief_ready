@@ -82,6 +82,22 @@ function mapScope(items: BackendScopeItem[]): ScopeItem[] {
   }));
 }
 
+// A visual-only fallback keeps the Scope Simulator useful when an analysis
+// returns findings but the backend has not produced deliverable records yet.
+function fallbackScopeFromFindings(items: Finding[]): ScopeItem[] {
+  return items
+    .filter((item) => item.type === 'Confirmed' || item.type === 'AI Suggestion')
+    .map((item) => ({
+      id: `local-${item.id}`,
+      title: item.title,
+      note: item.type === 'Confirmed'
+        ? `Evidence-backed requirement. ${item.detail}`
+        : `AI proposal — review with the client. ${item.detail}`,
+      phase: item.type === 'Confirmed' ? 1 : 2,
+      included: item.type === 'Confirmed',
+    }));
+}
+
 const navItems: { id: View; label: string; icon: typeof Gauge }[] = [
   { id: 'overview', label: 'Overview', icon: Gauge },
   { id: 'analyze', label: 'Analyze Brief', icon: FileSearch },
@@ -286,11 +302,13 @@ function App() {
         try {
           const scopeRes = await updateScope(res.state, []);
           setBackendState(scopeRes.state);
-          if (scopeRes.items.length > 0) {
-            setScopeItems(mapScope(scopeRes.items));
-          }
+          setScopeItems(
+            scopeRes.items.length > 0
+              ? mapScope(scopeRes.items)
+              : fallbackScopeFromFindings(mapFindings(nextFindings)),
+          );
         } catch {
-          // Keep current scopeItems if /api/scope fails
+          setScopeItems(fallbackScopeFromFindings(mapFindings(nextFindings)));
         }
       }
       setAnalysisShown(true);
@@ -303,7 +321,7 @@ function App() {
     const text = briefText.trim();
     if (!text) {
       setApiError('Please enter a client message to analyze.');
-      return;
+      return false;
     }
     setIsAnalyzing(true);
     setApiError('');
@@ -311,10 +329,12 @@ function App() {
       const res = await analyzeBrief(text, backendState);
       await applyAnalyzeResult(res);
       notify('Brief analyzed with live backend.');
+      return true;
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Analysis failed';
       setApiError(msg);
       notify(msg);
+      return false;
     } finally {
       setIsAnalyzing(false);
     }
@@ -364,7 +384,7 @@ function App() {
 
   const moveScope = async (id: string, phase: 1 | 2) => {
     setScopeItems((items) => items.map((item) => (item.id === id ? { ...item, phase } : item)));
-    if (!backendState) return;
+    if (!backendState || id.startsWith('local-')) return;
     try {
       const res = await updateScope(backendState, [{ type: 'setPhase', id, phase }]);
       setBackendState(res.state);
@@ -382,7 +402,7 @@ function App() {
     setScopeItems((items) =>
       items.map((item) => (item.id === id ? { ...item, included: nextIncluded } : item)),
     );
-    if (!backendState) return;
+    if (!backendState || id.startsWith('local-')) return;
     try {
       const res = await updateScope(backendState, [
         { type: 'setLevel', id, level: nextIncluded ? 'required' : 'optional' },
@@ -519,7 +539,16 @@ function App() {
                   className="hero-stage"
                   aria-label="BriefReady analysis demonstration"
                 >
-                  <div className="stage-header">
+                  <div className="stage-depth-layer layer-evidence" aria-hidden="true">
+                  <span>01 / EVIDENCE</span><b>Original wording</b>
+                </div>
+                <div className="stage-depth-layer layer-scope" aria-hidden="true">
+                  <span>02 / SCOPE</span><b>Delivery boundaries</b>
+                </div>
+                <div className="stage-depth-layer layer-brief" aria-hidden="true">
+                  <span>03 / BRIEF</span><b>Ready for agreement</b>
+                </div>
+                <div className="stage-header">
                     <span className="stage-indicator">
                       <span className="stage-dot" />
                       {heroStages[heroStageIdx].status}
@@ -590,6 +619,14 @@ function App() {
             </div>
           </section>
 
+          <div className="landing-flow-rail" aria-label="Six steps from message to agreed brief">
+            {['Message', 'Extract', 'Evidence', 'Questions', 'Scope', 'Brief'].map((step, index) => (
+              <div className="landing-flow-step" key={step}>
+                <span>{String(index + 1).padStart(2, '0')}</span><b>{step}</b>
+              </div>
+            ))}
+          </div>
+
           <section className="editorial-section reveal-section" id="problem">
             <div className="wrap">
               <div className="section-header">
@@ -652,6 +689,52 @@ function App() {
               </div>
             </div>
           </section>
+          <section className="try-demo-section reveal-section" id="try-demo">
+            <div className="wrap demo-grid">
+              <div className="demo-copy">
+                <span className="section-eyebrow">Experience the workflow</span>
+                <h2 className="section-title">Start with the message.<br /><em>Leave with clarity.</em></h2>
+                <p className="section-lead">
+                  Paste a real client request. BriefReady will extract evidence-backed requirements,
+                  identify the decisions still needed, and organise the delivery scope.
+                </p>
+                <div className="demo-proof-list">
+                  <span><CheckCircle2 size={16} /> Original wording preserved</span>
+                  <span><CheckCircle2 size={16} /> Findings linked to evidence</span>
+                  <span><CheckCircle2 size={16} /> Questions and scope in one flow</span>
+                </div>
+              </div>
+              <div className="demo-shell">
+                <div className="demo-shell-top">
+                  <div><span className="stage-dot" /> LIVE BRIEF DEMO</div>
+                  <span>01 / 06</span>
+                </div>
+                <label className="demo-label" htmlFor="landing-brief">Client message</label>
+                <textarea
+                  id="landing-brief"
+                  className="demo-textarea"
+                  value={briefText}
+                  onChange={(event) => setBriefText(event.target.value)}
+                  placeholder="Paste a client message..."
+                />
+                <div className="demo-footer">
+                  <span>{briefText.trim().split(/\s+/).filter(Boolean).length} words · {briefText.length} characters</span>
+                  <button
+                    className="btn btn-primary"
+                    disabled={isAnalyzing}
+                    onClick={() => {
+                      void handleAnalyze().then((ok) => {
+                        if (ok) openWorkspace('overview');
+                      });
+                    }}
+                  >
+                    {isAnalyzing ? 'Analysing…' : 'Analyse this brief'} <ArrowUpRight size={16} />
+                  </button>
+                </div>
+                {apiError && <p className="demo-error" role="alert">{apiError}</p>}
+              </div>
+            </div>
+          </section>
         </main>
 
         <footer className="site-footer">
@@ -668,6 +751,13 @@ function App() {
   const unresolvedFindings = findings.filter(
     (f) => f.type === 'Unclear' || f.type === 'Missing',
   );
+  const answeredQuestions = questions.filter((question) => question.answered).length;
+  const questionProgress = questions.length
+    ? Math.round((answeredQuestions / questions.length) * 100)
+    : 100;
+  const readinessPercent = findings.length
+    ? Math.round((counts.Confirmed / findings.length) * 100)
+    : 0;
 
   return (
     <div className="workspace-shell">
@@ -726,6 +816,19 @@ function App() {
         )}
       </header>
 
+      <nav className="workspace-progress-rail" aria-label="Brief workflow">
+        {navItems.map((item, index) => (
+          <button
+            key={item.id}
+            className={`workspace-progress-step ${view === item.id ? 'active' : ''} ${analysisShown && index > 0 ? 'visited' : ''}`}
+            onClick={() => openWorkspace(item.id)}
+          >
+            <span>{String(index + 1).padStart(2, '0')}</span>
+            <b>{item.label}</b>
+          </button>
+        ))}
+      </nav>
+
       <main className="workspace-main">
         {view === 'overview' && (
           <>
@@ -761,6 +864,28 @@ function App() {
                 <b>{counts['AI Suggestion']}</b>
               </div>
             </div>
+
+            <section className="readiness-insight">
+              <div
+                className="readiness-dial"
+                style={{ background: `conic-gradient(var(--sage-500) ${readinessPercent}%, var(--paper-200) 0)` }}
+                aria-label={`${readinessPercent}% of findings are confirmed`}
+              >
+                <div><strong>{readinessPercent}%</strong><span>confirmed</span></div>
+              </div>
+              <div className="readiness-insight-copy">
+                <span className="section-eyebrow">Brief readiness</span>
+                <h2>{unresolvedFindings.length === 0 ? 'Ready for review' : `Needs ${unresolvedFindings.length} decisions`}</h2>
+                <p>
+                  {counts.Confirmed} of {findings.length} findings are confirmed. Unclear and missing
+                  items remain visible until the client resolves them.
+                </p>
+              </div>
+              <div className="readiness-insight-meta">
+                <span>OPEN QUESTIONS</span>
+                <strong>{questions.filter((question) => !question.answered).length}</strong>
+              </div>
+            </section>
 
             <div className="overview-grid">
               <section className="panel">
@@ -835,6 +960,12 @@ function App() {
               <section className="panel">
                 <h2 className="panel-title">Client message</h2>
                 <p className="panel-subtitle">Original wording is preserved for evidence tracking.</p>
+                <div className="example-chips" aria-label="Example client briefs">
+                  <span>TRY AN EXAMPLE</span>
+                  <button type="button" onClick={() => setBriefText(sampleBrief)}>Coffee brand website</button>
+                  <button type="button" onClick={() => setBriefText('We need a simple mobile app for our local fitness studio. Members should book classes, view their schedules, and receive reminders. We want it launched before the new season, but we have not decided how payments or cancellations should work.')}>Fitness mobile app</button>
+                  <button type="button" onClick={() => setBriefText('We need a dashboard for our sales team to track leads, pipeline value, and monthly performance. It should connect to our existing CRM, show useful reports, and be easy for managers to use. We need an initial release soon, but access rules and exact integrations are still open.')}>SaaS dashboard</button>
+                </div>
                 <textarea
                   className="brief-textarea"
                   value={briefText}
@@ -853,6 +984,19 @@ function App() {
                   </button>
                 </div>
                 {apiError && <div className="notice-box error">{apiError}</div>}
+                <div className={`analysis-progress ${isAnalyzing ? 'is-running' : ''}`} aria-live="polite">
+                  <div className="analysis-scan" />
+                  <div className="analysis-progress-heading">
+                    <span className="stage-dot" />
+                    {isAnalyzing ? 'Reading the brief…' : analysisShown ? 'Analysis complete' : 'The analysis sequence'}
+                  </div>
+                  <div className="analysis-step-list">
+                    <span>01 <b>Extract intent</b></span>
+                    <span>02 <b>Link evidence</b></span>
+                    <span>03 <b>Check ambiguity</b></span>
+                    <span>04 <b>Shape scope</b></span>
+                  </div>
+                </div>
                 {analysisShown && !apiError && (
                   <div className="notice-box">
                     <span>
@@ -866,12 +1010,23 @@ function App() {
                 )}
               </section>
 
-              <aside className="panel">
+              <aside className="panel analysis-explainer">
+                <span className="section-eyebrow">Evidence first</span>
                 <h2 className="panel-title">How analysis works</h2>
                 <p className="panel-subtitle" style={{ marginTop: '8px' }}>
                   Confirmed requirements always point back to exact client quotes. Unclear or missing
                   details become targeted clarification questions.
                 </p>
+                <div className="analysis-explainer-visual">
+                  <div className="raw-message">“We need a <em>modern</em> website… <em>quickly</em>.”</div>
+                  <div className="extract-connector"><ArrowDown size={16} /></div>
+                  <div className="extract-outcomes">
+                    <span className="type-confirmed">Confirmed</span>
+                    <span className="type-unclear">Unclear</span>
+                    <span className="type-missing">Missing</span>
+                  </div>
+                </div>
+                <p className="analysis-footnote">No requirement is promoted to confirmed without evidence.</p>
               </aside>
             </div>
           </>
@@ -894,7 +1049,7 @@ function App() {
                   className={`filter-tab ${activeFilter === filter ? 'active' : ''}`}
                   onClick={() => setActiveFilter(filter)}
                 >
-                  {filter}
+                  {filter === 'All' ? `All · ${findings.length}` : `${filter} · ${counts[filter]}`}
                 </button>
               ))}
             </div>
@@ -1015,12 +1170,28 @@ function App() {
                 </div>
               </div>
 
-              <aside className="panel">
+              <aside className="panel closure-panel">
+                <span className="section-eyebrow">Client alignment</span>
                 <h2 className="panel-title">Closing gaps</h2>
-                <p className="panel-subtitle" style={{ marginTop: '8px' }}>
-                  Each reply is re-analyzed by the backend to update confirmed requirements and
-                  resolve open questions.
-                </p>
+                <div className="closure-progress">
+                  <div
+                    className="closure-ring"
+                    style={{ background: `conic-gradient(var(--sage-500) ${questionProgress}%, var(--paper-200) 0)` }}
+                    aria-label={`${questionProgress}% of questions answered`}
+                  >
+                    <div><strong>{questionProgress}%</strong><span>resolved</span></div>
+                  </div>
+                  <div>
+                    <strong>{answeredQuestions} of {questions.length}</strong>
+                    <p>clarification questions answered</p>
+                  </div>
+                </div>
+                <div className="closure-checklist">
+                  <span className="closure-check-row"><CheckCircle2 size={16} /> Original client wording retained</span>
+                  <span className="closure-check-row"><CheckCircle2 size={16} /> Replies update backend findings</span>
+                  <span className="closure-check-row"><CheckCircle2 size={16} /> Unresolved items stay visible</span>
+                </div>
+                <p className="analysis-footnote">Each reply is re-analysed to update evidence and open decisions.</p>
               </aside>
             </div>
           </>
@@ -1038,11 +1209,54 @@ function App() {
               </span>
             </div>
 
+            <section className="decision-deck">
+              <div className="decision-deck-heading">
+                <div>
+                  <span className="section-eyebrow">Before commitment</span>
+                  <h2>Needs a decision</h2>
+                </div>
+                <span className="decision-count">{unresolvedFindings.length} open items</span>
+              </div>
+              {unresolvedFindings.length > 0 ? (
+                <div className="decision-card-grid">
+                  {unresolvedFindings.map((item) => (
+                    <article className={`decision-card ${findingCardClass[item.type]}`} key={item.id}>
+                      <span className={`status-label ${findingStatusClass[item.type]}`}>{item.type}</span>
+                      <b>{item.title}</b>
+                      <p>{item.detail}</p>
+                      {item.quote && <blockquote>{item.quote}</blockquote>}
+                      <button className="btn btn-secondary btn-sm" onClick={() => openWorkspace('questions')}>
+                        Clarify this item <ArrowRight size={14} />
+                      </button>
+                    </article>
+                  ))}
+                </div>
+              ) : (
+                <p className="decision-all-clear"><CheckCircle2 size={17} /> No unresolved items in the current brief.</p>
+              )}
+            </section>
+
+            <div className="scope-summary-strip">
+              <div><span>PHASE 01</span><strong>{scopeItems.filter((item) => item.phase === 1).length} items</strong></div>
+              <div><span>PHASE 02</span><strong>{scopeItems.filter((item) => item.phase === 2).length} items</strong></div>
+              <div><span>SCOPE WEIGHT</span><strong>{scopeItems.filter((item) => item.included).length} required</strong></div>
+              <div className="scope-weight-track"><span style={{ width: `${scopeItems.length ? (scopeItems.filter((item) => item.included).length / scopeItems.length) * 100 : 0}%` }} /></div>
+            </div>
+
             <div className="scope-grid">
               {([1, 2] as const).map((phase) => {
                 const phaseItems = scopeItems.filter((item) => item.phase === phase);
                 return (
-                  <section className="scope-column" key={phase}>
+                  <section
+                    className="scope-column"
+                    key={phase}
+                    onDragOver={(event) => event.preventDefault()}
+                    onDrop={(event) => {
+                      event.preventDefault();
+                      const itemId = event.dataTransfer.getData('text/plain');
+                      if (itemId) void moveScope(itemId, phase);
+                    }}
+                  >
                     <div className="scope-col-header">
                       <div>
                         <span>Phase 0{phase}</span>
@@ -1061,6 +1275,11 @@ function App() {
                         <article
                           key={item.id}
                           className={`scope-item ${!item.included ? 'excluded' : ''}`}
+                          draggable
+                          onDragStart={(event) => {
+                            event.dataTransfer.effectAllowed = 'move';
+                            event.dataTransfer.setData('text/plain', item.id);
+                          }}
                         >
                           <button
                             className={`scope-check ${item.included ? 'checked' : ''}`}
@@ -1097,12 +1316,28 @@ function App() {
                 <h1>Final brief</h1>
                 <p>Structured project document ready for client review and sign-off.</p>
               </div>
-              <button className="btn btn-primary" onClick={exportBrief}>
-                <Download size={15} /> Export brief
-              </button>
+              <div className="final-header-actions">
+                <button className="btn btn-secondary" onClick={() => window.print()}>
+                  <FileCheck2 size={15} /> Print / PDF
+                </button>
+                <button className="btn btn-primary" onClick={exportBrief}>
+                  <Download size={15} /> Export Markdown
+                </button>
+              </div>
             </div>
 
-            <article className="brief-document">
+            <div className="brief-layout">
+              <aside className="brief-toc">
+                <span className="section-eyebrow">IN THIS BRIEF</span>
+                <a href="#brief-confirmed">Confirmed requirements</a>
+                <a href="#brief-decisions">Unresolved decisions</a>
+                <a href="#brief-phase-one">Phase 1 · Launch</a>
+                <a href="#brief-phase-two">Phase 2 · Later</a>
+                {unresolvedFindings.length === 0 && backendState && (
+                  <span className="signoff-stamp"><CheckCircle2 size={15} /> Ready for sign-off</span>
+                )}
+              </aside>
+              <article className="brief-document">
               <div className="brief-doc-header">
                 <span className="section-eyebrow">Project brief</span>
                 <h2>{backendState ? `${backendState.domain} project brief` : 'Sample project brief'}</h2>
@@ -1113,7 +1348,7 @@ function App() {
                 </p>
               </div>
 
-              <div className="brief-doc-section">
+              <div className="brief-doc-section" id="brief-confirmed">
                 <h3>01. Confirmed requirements ({counts.Confirmed})</h3>
                 {findings.filter((f) => f.type === 'Confirmed').length === 0 ? (
                   <p className="panel-subtitle">No confirmed requirements yet.</p>
@@ -1129,7 +1364,7 @@ function App() {
                 )}
               </div>
 
-              <div className="brief-doc-section">
+              <div className="brief-doc-section" id="brief-decisions">
                 <h3>02. Unresolved decisions ({counts.Unclear + counts.Missing})</h3>
                 {unresolvedFindings.length === 0 ? (
                   <p className="panel-subtitle">No unresolved decisions.</p>
@@ -1143,24 +1378,34 @@ function App() {
                 )}
               </div>
 
-              <div className="brief-doc-section">
-                <h3>03. Proposed scope ({scopeItems.filter((i) => i.included).length} required)</h3>
-                {scopeItems.filter((i) => i.included).length === 0 ? (
-                  <p className="panel-subtitle">No scope items finalized yet.</p>
+              <div className="brief-doc-section" id="brief-phase-one">
+                <h3>03. Phase 1 · Required for launch</h3>
+                {scopeItems.filter((item) => item.phase === 1).length === 0 ? (
+                  <p className="panel-subtitle">No launch deliverables have been confirmed yet.</p>
                 ) : (
-                  scopeItems
-                    .filter((i) => i.included)
-                    .map((i) => (
-                      <div className="brief-doc-row" key={i.id}>
-                        <b>
-                          Phase {i.phase}: {i.title}
-                        </b>
-                        <p>{i.note}</p>
-                      </div>
-                    ))
+                  scopeItems.filter((item) => item.phase === 1).map((item) => (
+                    <div className="brief-doc-row" key={item.id}>
+                      <b>{item.title}</b>
+                      <p>{item.note}</p>
+                    </div>
+                  ))
                 )}
               </div>
-            </article>
+              <div className="brief-doc-section" id="brief-phase-two">
+                <h3>04. Phase 2 · Optional / deferred</h3>
+                {scopeItems.filter((item) => item.phase === 2).length === 0 ? (
+                  <p className="panel-subtitle">No deferred items have been proposed yet.</p>
+                ) : (
+                  scopeItems.filter((item) => item.phase === 2).map((item) => (
+                    <div className="brief-doc-row" key={item.id}>
+                      <b>{item.title}</b>
+                      <p>{item.note}</p>
+                    </div>
+                  ))
+                )}
+              </div>
+              </article>
+            </div>
           </>
         )}
       </main>
