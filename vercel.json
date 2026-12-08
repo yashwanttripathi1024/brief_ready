@@ -50,13 +50,6 @@
       }
     },
     {
-      "source": "/__classifier-health",
-      "destination": {
-        "service": "classifier",
-        "path": "/health"
-      }
-    },
-    {
       "source": "/(.*)",
       "destination": {
         "service": "frontend"
