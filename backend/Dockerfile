@@ -17,7 +17,11 @@ ENV NODE_ENV=production \
     PORT=8080
 WORKDIR /app
 
-RUN groupadd --system briefready && useradd --system --gid briefready --home-dir /app briefready
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system briefready \
+    && useradd --system --gid briefready --home-dir /app briefready
 COPY --from=builder --chown=briefready:briefready /app/package.json ./package.json
 COPY --from=builder --chown=briefready:briefready /app/node_modules ./node_modules
 COPY --from=builder --chown=briefready:briefready /app/dist ./dist

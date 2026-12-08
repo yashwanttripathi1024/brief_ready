@@ -6,6 +6,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONPATH=/app \
     ML_NLP_ARTIFACTS_DIR=/app/artifacts \
     ML_NLP_CONCURRENCY=4 \
+    PORT=8090 \
     LOG_LEVEL=WARNING
 
 WORKDIR /app
@@ -23,4 +24,4 @@ EXPOSE 8090
 HEALTHCHECK --interval=20s --timeout=4s --start-period=30s --retries=5 \
   CMD python -c "import json,urllib.request; r=urllib.request.urlopen('http://127.0.0.1:8090/health',timeout=3); raise SystemExit(0 if json.load(r).get('status') == 'available' else 1)"
 
-CMD ["python", "-m", "uvicorn", "training.service.main:app", "--host", "0.0.0.0", "--port", "8090", "--no-access-log"]
+CMD ["sh", "-c", "exec python -m uvicorn training.service.main:app --host 0.0.0.0 --port \"${PORT:-8090}\" --no-access-log"]
