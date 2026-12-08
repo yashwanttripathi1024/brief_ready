@@ -727,7 +727,7 @@ function App() {
                 {questions.find((question) => question.findingId === selectedFinding.id) ? (questions.find((question) => question.findingId === selectedFinding.id)?.answered ? <p className="related-question">Answered: {questions.find((question) => question.findingId === selectedFinding.id)?.text}</p> : <p className="related-question">{questions.find((question) => question.findingId === selectedFinding.id)?.text}</p>) : <div className="question-missing"><span>No question yet</span><button className="text-button" onClick={() => questionForFinding(selectedFinding)}>Add question <ArrowRight size={13} /></button></div>}
                 <span className="micro-label">Suggested next step</span><p>{selectedFinding.type === 'Confirmed' ? 'Keep this requirement in the launch scope and preserve its evidence.' : selectedFinding.type === 'AI Suggestion' ? 'Discuss this proposal with the client before adding it to agreed scope.' : 'Ask the client for the missing detail before confirming the scope.'}</p>
                 <div className="detail-actions"><button className={'btn btn3d ghost btn-secondary btn-sm' + (scopeItems.find((item) => item.id === selectedFinding.id)?.column === 'phase1' ? ' btn-selected' : '')} aria-pressed={scopeItems.find((item) => item.id === selectedFinding.id)?.column === 'phase1'} onClick={() => { void moveScope(selectedFinding.id, 'phase1'); }}>Add to Phase 1 <Check size={13} /></button><button className={'btn btn3d ghost btn-secondary btn-sm' + (scopeItems.find((item) => item.id === selectedFinding.id)?.column === 'phase2' ? ' btn-selected' : '')} aria-pressed={scopeItems.find((item) => item.id === selectedFinding.id)?.column === 'phase2'} onClick={() => { void moveScope(selectedFinding.id, 'phase2'); }}>Add to Phase 2 <Check size={13} /></button></div>
-              </aside>}</aside>}
+              </aside>}
             </div>
           </>}
 
@@ -750,7 +750,7 @@ function App() {
 
           {view === 'scope' && <>
             <div className="screen-heading"><div><span className="eyebrow"><span className="eyebrow-line" />Delivery boundaries</span><h1>Scope simulator</h1><p>Drag each item into Phase 1 or Phase 2, or decide it later.</p></div><button className="btn btn3d ghost btn-secondary" onClick={resetScope}><RotateCcw size={15} />Reset</button></div>
-            <div className="scope-board">            <div className="scope-board">
+            <div className="scope-board">
               {([
                 { id: 'decision' as ScopeColumn, title: 'Needs a decision', note: 'Resolve this before agreeing the scope.', tone: 'unclear', color: 'var(--un-fg)', kind: 'gap' as KpiKind, items: decisionItems },
                 { id: 'phase1' as ScopeColumn, title: 'Phase 1 · Required for launch', note: 'Confirmed launch requirements.', tone: 'confirmed', color: 'var(--ok-fg)', kind: 'ring' as KpiKind, items: phaseOne },
@@ -768,7 +768,6 @@ function App() {
                 </section>
               ))}
             </div>
-            </div>
           </>}
 
           {view === 'final' && <>
@@ -785,7 +784,7 @@ function App() {
                 <Checklist title="Phase 1 · Required" emptyText="No Phase 1 items yet." items={phaseOne.map((item) => ({ id: item.id, title: item.title, detail: item.note, done: true }))} />
                 <Checklist title="Phase 2 · Later" emptyText="No Phase 2 items yet." items={phaseTwo.map((item) => ({ id: item.id, title: item.title, detail: item.note, done: true }))} />
               </div>
-            </article></article>}
+            </article>}
           </>}
         </div>
       </main>
