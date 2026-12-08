@@ -6,7 +6,7 @@ import {
   Menu, MessageCircle, Plus, RotateCcw, Search, Send, Sparkles, X,
 } from 'lucide-react';
 import {
-  analyzeBrief, checkHealth, generateBrief, submitReply, updateScope,
+  analyzeBrief, generateBrief, submitReply, updateScope,
   type AnalyzeResponse, type BackendFinding, type BackendLabel,
   type BackendQuestion, type BackendScopeItem, type BackendState,
 } from './api';
@@ -123,7 +123,6 @@ function App() {
   const [questions, setQuestions] = useState<Question[]>(initialQuestions);
   const [scopeItems, setScopeItems] = useState<ScopeItem[]>(() => buildScopeItems(initialFindings));
   const [backendState, setBackendState] = useState<BackendState | null>(null);
-  const [backendOnline, setBackendOnline] = useState<boolean | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [analysisStep, setAnalysisStep] = useState(0);
@@ -188,10 +187,6 @@ function App() {
     setMobileMenu(false);
     window.scrollTo({ top: 0, behavior: 'auto' });
   };
-
-  useEffect(() => {
-    checkHealth().then(() => setBackendOnline(true)).catch(() => setBackendOnline(false));
-  }, []);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -409,7 +404,6 @@ function App() {
   };
 
   const resetHero = () => { setHeroTilt({ x: 0, y: 0 }); setHeroResolved({ browse: true }); setHeroQuestion(''); setHeroSelection('modern'); };
-  const selectedHeroPhrase = heroPhrases.find((phrase) => phrase.id === heroSelection) ?? heroPhrases[0];
   const phraseStatus = (id: string) => heroResolved[id] ? 'Confirmed' : heroPhrases.find((phrase) => phrase.id === id)?.type ?? 'Unclear';
   const resolveHeroPhrase = () => {
     setHeroResolved((current) => ({ ...current, [selectedHeroPhrase.id]: true }));
