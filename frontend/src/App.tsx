@@ -182,7 +182,7 @@ function Kpi({ label, value, total, color, kind, onClick, active = false }: {
     : <div className={className} style={{ borderTopColor: color }}>{content}</div>;
 }
 
-type ChecklistEntry = { id: string; title: string; detail: string; done: boolean; question?: string };
+type ChecklistEntry = { id: string; title: string; detail: string; done: boolean; question?: string; status?: FindingType };
 function Checklist({ title, items, emptyText, onAddQuestion }: {
   title: string; items: ChecklistEntry[]; emptyText: string; onAddQuestion?: (id: string) => void;
 }) {
@@ -191,7 +191,7 @@ function Checklist({ title, items, emptyText, onAddQuestion }: {
     <ul className="checklist-list">
       {items.length ? items.map((item) => <li key={item.id}>
         <details>
-          <summary><span className={'checklist-mark' + (item.done ? ' done' : '')} aria-hidden="true">{item.done ? '✓' : '○'}</span><span className="checklist-title">{item.title}</span><span className="checklist-expand" aria-hidden="true">+</span></summary>
+          <summary><span className={'checklist-mark' + (item.done ? ' done' : '') + (item.status ? ' status-' + item.status.toLowerCase().replace(' ', '-') : '')} aria-hidden="true">{item.done ? '✓' : '○'}</span><span className="checklist-title">{item.title}</span><span className="checklist-expand" aria-hidden="true">+</span></summary>
           <div className="checklist-detail">
             <p>{item.detail}</p>
             {item.question ? <p className="checklist-question"><strong>Question:</strong> {item.question}</p> : !item.done ? <div className="checklist-no-question"><span>No question yet</span><button type="button" className="text-button" onClick={() => onAddQuestion?.(item.id)}>Add question <ArrowRight size={13} /></button></div> : null}
@@ -747,14 +747,19 @@ function App() {
 
           {view === 'scope' && <>
             <div className="screen-heading"><div><span className="eyebrow"><span className="eyebrow-line" />Delivery boundaries</span><h1>Scope simulator</h1><p>Drag each item into Phase 1 or Phase 2, or decide it later.</p></div><button className="btn btn3d ghost btn-secondary" onClick={resetScope}><RotateCcw size={15} />Reset</button></div>
+            <div className="status-kpi-row" aria-label="Finding status counts">
+              <Kpi label="Confirmed" value={counts.confirmed} total={counts.total} color="var(--ok-fg)" kind="ring" onClick={() => navigateFilter('Confirmed')} />
+              <Kpi label="Unclear" value={counts.unclear} total={counts.total} color="var(--un-fg)" kind="dash" onClick={() => navigateFilter('Unclear')} />
+              <Kpi label="Missing" value={counts.missing} total={counts.total} color="var(--ms-fg)" kind="gap" onClick={() => navigateFilter('Missing')} />
+              <Kpi label="AI ideas" value={counts.ai} total={counts.total} color="var(--ai-fg)" kind="orbit" onClick={() => navigateFilter('AI Suggestion')} />
+            </div>
             <div className="scope-board">
               {([
-                { id: 'decision' as ScopeColumn, title: 'Needs a decision', note: 'Resolve this before agreeing the scope.', tone: 'unclear', color: 'var(--un-fg)', kind: 'gap' as KpiKind, items: decisionItems },
-                { id: 'phase1' as ScopeColumn, title: 'Phase 1 · Required for launch', note: 'Confirmed launch requirements.', tone: 'confirmed', color: 'var(--ok-fg)', kind: 'ring' as KpiKind, items: phaseOne },
-                { id: 'phase2' as ScopeColumn, title: 'Phase 2 · Optional / later', note: 'Ideas and enhancements to defer.', tone: 'ai', color: 'var(--ai-fg)', kind: 'orbit' as KpiKind, items: phaseTwo },
+                { id: 'decision' as ScopeColumn, title: 'Needs a decision', note: 'Resolve this before agreeing the scope.', tone: 'unclear', items: decisionItems },
+                { id: 'phase1' as ScopeColumn, title: 'Phase 1 · Required for launch', note: 'Confirmed launch requirements.', tone: 'confirmed', items: phaseOne },
+                { id: 'phase2' as ScopeColumn, title: 'Phase 2 · Optional / later', note: 'Ideas and enhancements to defer.', tone: 'ai', items: phaseTwo },
               ]).map((column) => (
                 <section className={'scope-column scope-' + column.tone} key={column.id} aria-label={column.title} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); const id = event.dataTransfer.getData('text/plain'); if (id) void moveScope(id, column.id); }}>
-                  <Kpi label={column.title} value={column.items.length} total={scopeItems.length} color={column.color} kind={column.kind} />
                   <header><div><h2>{column.title}</h2><p>{column.note}</p></div></header>
                   <div className="scope-items">
                     {column.items.length ? column.items.map((item) => <article className="scope-item" key={item.id} draggable onDragStart={(event) => { event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', item.id); }}>
@@ -769,17 +774,23 @@ function App() {
 
           {view === 'final' && <>
             <div className="screen-heading final-heading"><div><span className="eyebrow"><span className="eyebrow-line" />Project document</span><h1>Final brief</h1><p>A one-page summary ready for client sign-off.</p></div><div className="final-actions"><button className="btn btn3d ghost btn-secondary" onClick={() => copyText(markdownBrief(), 'Markdown copied')}>Copy Markdown</button><button className="btn btn3d ghost btn-secondary" onClick={() => window.print()}>Print / PDF</button><button className="btn btn3d btn-primary" onClick={() => void exportBrief()}><Download size={15} />Export</button></div></div>
+            <div className="status-kpi-row" aria-label="Finding status counts">
+              <Kpi label="Confirmed" value={counts.confirmed} total={counts.total} color="var(--ok-fg)" kind="ring" onClick={() => navigateFilter('Confirmed')} />
+              <Kpi label="Unclear" value={counts.unclear} total={counts.total} color="var(--un-fg)" kind="dash" onClick={() => navigateFilter('Unclear')} />
+              <Kpi label="Missing" value={counts.missing} total={counts.total} color="var(--ms-fg)" kind="gap" onClick={() => navigateFilter('Missing')} />
+              <Kpi label="AI ideas" value={counts.ai} total={counts.total} color="var(--ai-fg)" kind="orbit" onClick={() => navigateFilter('AI Suggestion')} />
+            </div>
             {!findings.length ? <section className="card no-brief"><h2>No brief yet.</h2><p>Analyze a client message to generate one.</p><button className="btn btn3d btn-primary" onClick={() => openWorkspace('analyze', true)}>Analyze a brief <ArrowRight size={15} /></button></section> : <article className="brief-paper paper">
               <div className="brief-eyebrow"><span>PROJECT BRIEF · {today}</span><span className={'brief-status ' + (counts.open ? 'draft' : 'ready')}>{counts.open ? 'Draft · ' + counts.open + ' open decisions' : 'Ready for sign-off'}</span></div>
               <h2>{projectTitle}</h2><p className="brief-subtitle">Project brief · prepared for review</p>
               <div className="brief-readiness"><div><span className="micro-label">Readiness</span><strong>{counts.readiness}%</strong><span>{counts.open} decisions remain</span></div><div className="brief-readiness-track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={counts.readiness}><span style={{ width: counts.readiness + '%' }} /></div></div>
               <div className="brief-checklist">
-                <Checklist title="Agreed" emptyText="No confirmed requirements yet." items={findings.filter((item) => item.type === 'Confirmed').map((item) => ({ id: item.id, title: item.title, detail: item.detail, done: true }))} />
-                <Checklist title="To decide" emptyText="No open decisions. The brief is ready for review." items={unresolvedFindings.map((item) => ({ id: item.id, title: item.title, detail: item.detail, done: false, question: questions.find((question) => question.findingId === item.id && !question.answered)?.text }))} onAddQuestion={(id) => { const finding = findings.find((item) => item.id === id); if (finding) questionForFinding(finding); }} />
+                <Checklist title="Agreed" emptyText="No confirmed requirements yet." items={findings.filter((item) => item.type === 'Confirmed').map((item) => ({ id: item.id, title: item.title, detail: item.detail, done: true, status: item.type }))} />
+                <Checklist title="To decide" emptyText="No open decisions. The brief is ready for review." items={unresolvedFindings.map((item) => ({ id: item.id, title: item.title, detail: item.detail, done: false, status: item.type, question: questions.find((question) => question.findingId === item.id && !question.answered)?.text }))} onAddQuestion={(id) => { const finding = findings.find((item) => item.id === id); if (finding) questionForFinding(finding); }} />
               </div>
               <div className="brief-phase-grid">
-                <Checklist title="Phase 1 · Required" emptyText="No Phase 1 items yet." items={phaseOne.map((item) => ({ id: item.id, title: item.title, detail: item.note, done: true }))} />
-                <Checklist title="Phase 2 · Later" emptyText="No Phase 2 items yet." items={phaseTwo.map((item) => ({ id: item.id, title: item.title, detail: item.note, done: true }))} />
+                <Checklist title="Phase 1 · Required" emptyText="No Phase 1 items yet." items={phaseOne.map((item) => ({ id: item.id, title: item.title, detail: item.note, done: true, status: item.status }))} />
+                <Checklist title="Phase 2 · Later" emptyText="No Phase 2 items yet." items={phaseTwo.map((item) => ({ id: item.id, title: item.title, detail: item.note, done: true, status: item.status }))} />
               </div>
             </article>}
           </>}

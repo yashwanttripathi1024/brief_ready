@@ -783,3 +783,29 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
  .hero-section { padding-block:48px 62px; }
 }
 @media (prefers-reduced-motion:reduce) { .hero-section::before { display:none; } }
+
+/* Four status counters repeat consistently on Scope Simulator and Final Brief. */
+.status-kpi-row {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: 12px;
+  margin: 0 0 28px;
+}
+.status-kpi-row .kpi {
+  min-width: 0;
+  padding: 12px 10px;
+  border-top: 0 !important;
+}
+.status-kpi-row .kpi svg { width: 58px; height: 58px; }
+.checklist-mark.status-confirmed { background: var(--ok-fg); }
+.checklist-mark.status-unclear { background: var(--un-fg); }
+.checklist-mark.status-missing { background: var(--ms-fg); }
+.checklist-mark.status-ai-suggestion { background: var(--ai-fg); }
+@media (max-width:900px) {
+  .status-kpi-row { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width:520px) {
+  .status-kpi-row { gap: 4px; margin-bottom: 18px; }
+  .status-kpi-row .kpi { padding: 8px 5px; gap: 7px; }
+  .status-kpi-row .kpi svg { width: 44px; height: 44px; }
+}
