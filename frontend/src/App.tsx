@@ -173,7 +173,7 @@ function Kpi({ label, value, total, color, kind, onClick, active = false }: {
   const dash = kind === 'ring' ? '100 0' : kind === 'dash' ? '72 28' : kind === 'gap' ? '42 13 18 27' : '1 8';
   const className = 'kpi' + (onClick ? ' is-clickable' : '') + (active ? ' active' : '');
   const content = <>
-    <svg viewBox="0 0 76 76" role="img" aria-label={label + ': ' + value + ' of ' + total}>
+    <svg viewBox="0 0 76 76" data-kind={kind} role="img" aria-label={label + ': ' + value + ' of ' + total}>
       <circle cx="38" cy="38" r="29" fill="none" stroke={color} strokeWidth="7" opacity=".17" />
       <circle className="kpi-progress" cx="38" cy="38" r="29" fill="none" stroke={color} strokeWidth="7" strokeLinecap="round" pathLength="100" strokeDasharray={dash} strokeDashoffset={100 - progress} transform="rotate(-90 38 38)" />
       <text x="38" y="44" textAnchor="middle">{value}</text>
@@ -189,7 +189,7 @@ type ChecklistEntry = { id: string; title: string; detail: string; done: boolean
 function Checklist({ title, items, emptyText, onAddQuestion }: {
   title: string; items: ChecklistEntry[]; emptyText: string; onAddQuestion?: (id: string) => void;
 }) {
-  return <section className="checklist-group">
+  return <section className={"checklist-group " + (title.includes("Phase 2") ? "checklist-phase2" : title.includes("To decide") ? "checklist-decisions" : "checklist-agreed")}>
     <div className="checklist-heading"><h3>{title}</h3><span>{items.length}</span></div>
     <ul className="checklist-list">
       {items.length ? items.map((item) => <li key={item.id}>

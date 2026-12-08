@@ -727,3 +727,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
   .brief-paper details>div { display: block !important; }
   .brief-paper { perspective: none; border: 0; box-shadow: none; }
 }
+
+/* Status colour mapping in the final brief. */
+.checklist-phase2 .checklist-mark.done { background: var(--ai-fg); }
+.checklist-decisions .checklist-mark { background: var(--un-fg); }
