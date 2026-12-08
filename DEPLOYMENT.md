@@ -1,6 +1,6 @@
 # BriefReady deployment topology
 
-The repository is deployed as a Vercel Services project from the repository root.
+The repository is deployed as the Vercel project `brief-ready` (hyphenated Vercel slug) using the Services framework from the repository root.
 
 - `frontend/`: Vite + React client. The client calls same-origin `/api/*` endpoints.
 - `backend/`: Fastify API container. It listens on port 8080.
