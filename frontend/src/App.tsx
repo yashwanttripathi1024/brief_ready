@@ -169,13 +169,10 @@ type KpiKind = 'ring' | 'dash' | 'gap' | 'orbit';
 function Kpi({ label, value, total, color, kind, onClick, active = false }: {
   label: string; value: number; total: number; color: string; kind: KpiKind; onClick?: () => void; active?: boolean;
 }) {
-  const progress = total > 0 ? Math.min(100, (value / total) * 100) : 0;
-  const dash = kind === 'ring' ? '100 0' : kind === 'dash' ? '72 28' : kind === 'gap' ? '42 13 18 27' : '1 8';
   const className = 'kpi' + (onClick ? ' is-clickable' : '') + (active ? ' active' : '');
   const content = <>
     <svg viewBox="0 0 76 76" data-kind={kind} role="img" aria-label={label + ': ' + value + ' of ' + total}>
-      <circle cx="38" cy="38" r="29" fill="none" stroke={color} strokeWidth="7" opacity=".17" />
-      <circle className="kpi-progress" cx="38" cy="38" r="29" fill="none" stroke={color} strokeWidth="7" strokeLinecap="round" pathLength="100" strokeDasharray={dash} strokeDashoffset={100 - progress} transform="rotate(-90 38 38)" />
+      <circle cx="38" cy="38" r="29" fill={color} stroke={color} strokeWidth="1" />
       <text x="38" y="44" textAnchor="middle">{value}</text>
     </svg>
     <span className="kpi-copy"><strong>{label}</strong><small>{value} of {total}</small></span>
