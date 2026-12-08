@@ -54,6 +54,12 @@
       "destination": {
         "service": "frontend"
       }
+    },
+    {
+      "source": "/__classifier-health",
+      "destination": {
+        "service": "classifier"
+      }
     }
   ]
 }
