@@ -95,3 +95,10 @@ This Compose setup is suitable for controlled self-hosted integration/beta testi
 - The included local model is provisional: `training_config.json` marks it `provenance=synthetic`, `annotation_status=candidate`, and `training_data_reviewed=false`. A successful model load is not a claim of acceptable real-world accuracy. Review and retrain on independently human-labelled examples before relying on it for consequential customer work.
 
 Do not claim full production readiness until the authentication/data-persistence decision, shared abuse controls, model evaluation gate, live Gemini verification, Docker build and end-to-end integration tests are complete.
+
+
+## Vercel Services preview configuration
+
+The Vercel project uses the Services framework from the repository root. The API binds to the Python classifier service through the `ML_NLP_SERVICE_URL` service binding. For Vercel container cold starts, set `ML_NLP_TIMEOUT_MS=15000` so the API allows the on-demand classifier enough time to start.
+
+For the initial public prototype, `AI_STRATEGY=local_nlp_only`, `GEMINI_ENABLED=false`, and `GROQ_ENABLED=false`; analysis uses the local classifier and deterministic rules only. The generative providers should remain disabled until credentials are configured server-side and an authenticated public API boundary is implemented.
