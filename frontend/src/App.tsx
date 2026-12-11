@@ -1,369 +1,340 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import type { MouseEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import {
-  ArrowRight, ArrowUpRight, Check, CheckCircle2, CircleHelp, CircleMinus,
-  ClipboardCopy, Coffee, Copy, Download, Dumbbell, FileText, Gauge, GripVertical, Layers3, Mail,
-  Menu, MessageCircle, PanelsTopLeft, Plus, RotateCcw, Search, Send, Sparkles, X,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUpRight,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ClipboardCheck,
+  Download,
+  FileCheck2,
+  FileSearch,
+  Gauge,
+  Layers3,
+  Menu,
+  MessageCircle,
+  Plus,
+  Sparkles,
+  X,
 } from 'lucide-react';
 import {
-  analyzeBrief, generateBrief, submitReply, updateScope,
-  type AnalyzeResponse, type BackendFinding, type BackendLabel,
-  type BackendQuestion, type BackendScopeItem, type BackendState,
+  analyzeBrief,
+  checkHealth,
+  generateBrief,
+  submitReply,
+  updateScope,
+  type BackendFinding,
+  type BackendLabel,
+  type BackendQuestion,
+  type BackendScopeItem,
+  type BackendState,
 } from './api';
 
-type View = 'landing' | 'overview' | 'analyze' | 'findings' | 'questions' | 'scope' | 'final';
+gsap.registerPlugin(ScrollTrigger);
+
+type View = 'overview' | 'analyze' | 'findings' | 'questions' | 'scope' | 'final';
 type FindingType = 'Confirmed' | 'Unclear' | 'Missing' | 'AI Suggestion';
 type Finding = { id: string; type: FindingType; title: string; detail: string; quote?: string; source?: string };
-type Question = { id: string; text: string; reason: string; answered: boolean; answer?: string; findingId?: string };
-type ScopeColumn = 'decision' | 'phase1' | 'phase2';
-type ScopeItem = { id: string; title: string; note: string; status: FindingType; column: ScopeColumn; backendId?: string };
-
-const sampleBrief = 'We need a modern website for our coffee brand. It should look premium and work really well on phones. We need it quickly, ideally in a couple of weeks. Customers should be able to browse our coffees and order online. Make the checkout simple. We also want some way to manage products ourselves.';
+type Question = { id: string; text: string; reason: string; answered: boolean; answer?: string };
+type ScopeItem = { id: string; title: string; note: string; phase: 1 | 2; included: boolean };
 
 const labelToType: Record<BackendLabel, FindingType> = {
-  confirmed: 'Confirmed', unclear: 'Unclear', missing: 'Missing', ai_suggestion: 'AI Suggestion',
+  confirmed: 'Confirmed',
+  unclear: 'Unclear',
+  missing: 'Missing',
+  ai_suggestion: 'AI Suggestion',
 };
 
-const initialFindings: Finding[] = [
-  { id: '1', type: 'Confirmed', title: 'Mobile-friendly experience', detail: 'The client explicitly requires the website to work well on phones.', quote: 'work really well on phones.', source: 'Client message · sentence 2' },
-  { id: '2', type: 'Confirmed', title: 'Product browsing', detail: 'Customers must be able to browse the coffee range.', quote: 'Customers should be able to browse our coffees', source: 'Client message · sentence 3' },
-  { id: '3', type: 'Unclear', title: 'Modern and premium visual direction', detail: 'Subjective descriptions need visual references or brand guidelines.', quote: 'a modern website… It should look premium', source: 'Client message · sentences 1–2' },
-  { id: '4', type: 'Unclear', title: 'Delivery timeline', detail: 'A couple of weeks is mentioned, but the launch date and priorities are not defined.', quote: 'quickly, ideally in a couple of weeks', source: 'Client message · sentence 3' },
-  { id: '5', type: 'Missing', title: 'Payment and fulfilment details', detail: 'Payment methods, shipping rules, and delivery areas have not been specified.' },
-  { id: '6', type: 'Missing', title: 'Product management permissions', detail: 'The roles, editable fields, and access rules for product management are not defined.' },
-  { id: '7', type: 'AI Suggestion', title: 'Lightweight product admin', detail: 'A protected product-management area may help. This proposal still needs client approval.' },
-];
-
-const initialQuestions: Question[] = [
-  { id: 'q1', findingId: '3', text: 'Can you share 2–3 websites that represent “modern” and “premium” to you?', reason: 'Turns subjective design language into visual references.', answered: false },
-  { id: 'q2', findingId: '4', text: 'What exact date do you need the first release, and which features are essential for that date?', reason: 'Clarifies the deadline and separates launch-critical work.', answered: false },
-  { id: 'q3', findingId: '5', text: 'Which payment methods and delivery areas should the checkout support?', reason: 'Defines checkout and fulfilment requirements before implementation.', answered: false },
-];
-
-const heroPhrases = [
-  { id: 'modern', type: 'Unclear' as FindingType, title: '“Modern” direction', detail: 'The term needs visual references, brand guidelines, or examples before design begins.', question: 'Can you share 2–3 websites that feel modern to you?' },
-  { id: 'browse', type: 'Unclear' as FindingType, title: 'Product discovery details', detail: 'Browsing and online ordering are requested, but product categories, variants and filters are not specified.', question: 'Which product categories, variants and filters should customers be able to browse?' },
-  { id: 'quickly', type: 'Unclear' as FindingType, title: 'Delivery timeline', detail: '“Quickly” is not a usable deadline. A date and launch priorities are still needed.', question: 'What is the target launch date, and what must be ready first?' },
-  { id: 'checkout', type: 'Missing' as FindingType, title: 'Checkout requirements', detail: 'A simple checkout is requested, but supported payment methods are not specified.', question: 'Which payment methods should customers be able to use?' },
-];
-
-function getCounts(findings: Finding[]) {
-  const confirmed = findings.filter((item) => item.type === 'Confirmed').length;
-  const unclear = findings.filter((item) => item.type === 'Unclear').length;
-  const missing = findings.filter((item) => item.type === 'Missing').length;
-  const ai = findings.filter((item) => item.type === 'AI Suggestion').length;
-  const total = findings.length;
-  const open = unclear + missing;
-  const readinessBase = confirmed + unclear + missing;
-  return { confirmed, unclear, missing, ai, total, open, readiness: readinessBase ? Math.round((confirmed / readinessBase) * 100) : 0 };
-}
-
 function mapFindings(items: BackendFinding[]): Finding[] {
-  return items.map((item) => ({
-    id: item.id,
-    type: labelToType[item.label] ?? 'Unclear',
-    title: item.item.replace(/([A-Z])/g, ' $1').replace(/^./, (value) => value.toUpperCase()),
-    detail: item.summary,
-    quote: item.quotes?.[0]?.text,
-    source: item.source || undefined,
+  return items.map((f) => ({
+    id: f.id,
+    type: labelToType[f.label] ?? 'Unclear',
+    title: f.item.replace(/([A-Z])/g, ' $1').replace(/^./, (s) => s.toUpperCase()),
+    detail: f.summary,
+    quote: f.quotes?.[0]?.text ? `“${f.quotes[0].text}”` : undefined,
+    source: f.source ? `Source · ${f.source}` : undefined,
   }));
 }
 
 function mapQuestions(items: BackendQuestion[], replies: BackendState['replies']): Question[] {
-  return items.map((item) => {
-    const reply = replies.find((candidate) => candidate.questionId === item.id);
-    return { id: item.id, findingId: item.item, text: item.text, reason: item.reason || 'This detail affects the agreed project scope.', answered: Boolean(reply), answer: reply?.text };
+  return items.map((q) => {
+    const reply = replies.find((r) => r.questionId === q.id);
+    return {
+      id: q.id,
+      text: q.text,
+      reason: q.reason || `Clarifies ${q.item}`,
+      answered: Boolean(reply),
+      answer: reply?.text,
+    };
   });
 }
 
-function questionsFromFindings(findings: Finding[]): Question[] {
-  return findings.filter((item) => item.type === 'Unclear' || item.type === 'Missing').map((item) => ({
-    id: 'local-' + item.id,
-    findingId: item.id,
-    text: item.type === 'Unclear' ? 'Could you clarify ' + item.title.toLowerCase() + '?' : 'Could you confirm the details for ' + item.title.toLowerCase() + '?',
-    reason: item.detail,
-    answered: false,
+function mapScope(items: BackendScopeItem[]): ScopeItem[] {
+  return items.map((s) => ({
+    id: s.id,
+    title: s.title,
+    note: s.acceptance || (s.level === 'required' ? 'Required deliverable' : 'Optional deliverable'),
+    phase: s.phase,
+    included: s.level === 'required',
   }));
 }
 
-function buildScopeItems(findings: Finding[], backendItems: BackendScopeItem[] = []): ScopeItem[] {
-  return findings.map((finding) => {
-    const match = backendItems.find((item) => item.findingIds?.includes(finding.id) || item.title.toLowerCase() === finding.title.toLowerCase());
-    const fallbackColumn: ScopeColumn = finding.type === 'Confirmed' ? 'phase1' : finding.type === 'AI Suggestion' ? 'phase2' : 'decision';
-    return {
-      id: finding.id,
-      title: finding.title,
-      note: match?.acceptance || finding.detail,
-      status: finding.type,
-      column: match ? (match.phase === 1 ? 'phase1' : 'phase2') : fallbackColumn,
-      backendId: match?.id,
-    };
-  });
-}
+const navItems: { id: View; label: string; icon: typeof Gauge }[] = [
+  { id: 'overview', label: 'Overview', icon: Gauge },
+  { id: 'analyze', label: 'Analyze Brief', icon: FileSearch },
+  { id: 'findings', label: 'Findings', icon: ClipboardCheck },
+  { id: 'questions', label: 'Questions', icon: MessageCircle },
+  { id: 'scope', label: 'Scope Simulator', icon: Layers3 },
+  { id: 'final', label: 'Final Brief', icon: FileCheck2 },
+];
 
-function StatusChip({ status }: { status: FindingType }) {
-  const Icon = status === 'Confirmed' ? CheckCircle2 : status === 'Unclear' ? CircleHelp : status === 'Missing' ? CircleMinus : Sparkles;
-  return <span className={'chip chip-' + status.toLowerCase().replace(' ', '-') }><Icon size={14} aria-hidden="true" />{status === 'AI Suggestion' ? 'AI suggestion' : status}</span>;
-}
+const sampleBrief = `We need a modern website for our coffee brand. It should look premium and work really well on phones. We need it quickly, ideally in a couple of weeks. Customers should be able to browse our coffees and order online. Make the checkout simple. We also want some way to manage products ourselves.`;
 
-function StatusDot({ status }: { status: FindingType }) {
-  return <span className={'status-dot status-dot-' + status.toLowerCase().replace(' ', '-')} aria-hidden="true" />;
-}
+const initialFindings: Finding[] = [
+  { id: '1', type: 'Confirmed', title: 'Mobile-friendly experience', detail: 'The client explicitly requires the website to work well on phones.', quote: '...work really well on phones.', source: 'Client message · line 2' },
+  { id: '2', type: 'Confirmed', title: 'Product browsing', detail: 'Customers must be able to browse the coffee range.', quote: 'Customers should be able to browse our coffees...', source: 'Client message · line 3' },
+  { id: '3', type: 'Unclear', title: '“Modern” and “premium” visual direction', detail: 'Subjective descriptions without visual references or brand guidelines.', quote: '...a modern website... It should look premium...', source: 'Client message · lines 1–2' },
+  { id: '4', type: 'Unclear', title: '“Quickly” delivery expectation', detail: 'Mentions a couple of weeks, but exact launch date is not defined.', quote: '...quickly, ideally in a couple of weeks.', source: 'Client message · line 2' },
+  { id: '5', type: 'Missing', title: 'Payment and fulfilment details', detail: 'Payment methods, shipping rules, and delivery areas have not been specified.' },
+  { id: '6', type: 'Missing', title: 'Product management permissions', detail: 'User roles, editing fields, and access rules are not defined.' },
+  { id: '7', type: 'AI Suggestion', title: 'Consider a lightweight product admin', detail: 'A simple protected product-management area may satisfy the stated need. Needs client approval.' },
+];
 
-function Brand({ onClick }: { onClick: () => void }) {
-  return <button className="brand" onClick={onClick} aria-label="BriefReady home">
-    <svg className="brand-mark" width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
-      <rect width="34" height="34" rx="9" fill="currentColor" />
-      <path d="M8 10h18M8 16h11" stroke="#F6F2EC" strokeWidth="2.6" strokeLinecap="round" />
-      <path d="M9 23l5 4 12-12" fill="none" stroke="#E0685C" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-    <span>BriefReady</span>
-  </button>;
-}
+const initialQuestions: Question[] = [
+  { id: '1', text: 'Can you share 2–3 websites that represent “modern” and “premium” to you?', reason: 'Turns subjective design language into visual references.', answered: false },
+  { id: '2', text: 'What exact date do you need the first release, and which features are essential for that date?', reason: 'Clarifies the deadline and separates launch-critical work.', answered: false },
+  { id: '3', text: 'Which payment methods should customers be able to use?', reason: 'Defines checkout requirements before implementation.', answered: false },
+];
 
+const findingCardClass: Record<FindingType, string> = {
+  Confirmed: 'type-confirmed',
+  Unclear: 'type-unclear',
+  Missing: 'type-missing',
+  'AI Suggestion': 'type-suggestion',
+};
 
-const VAGUE = /\b(modern|premium|quickly|simple|soon|some|easy|nice)\b/gi;
-function quickScan(value: string) {
-  const words = value.trim() ? value.trim().split(/\s+/).length : 0;
-  const vague = [...new Set((value.match(VAGUE) ?? []).map((word) => word.toLowerCase()))];
-  return { words, vague };
-}
+const findingStatusClass: Record<FindingType, string> = {
+  Confirmed: 'status-confirmed',
+  Unclear: 'status-unclear',
+  Missing: 'status-missing',
+  'AI Suggestion': 'status-suggestion',
+};
 
-type FlowStep = { title: string; text: string; color?: string };
-function FlowLine({ steps, compact = false, activeStep }: { steps: FlowStep[]; compact?: boolean; activeStep?: number }) {
-  const ref = useRef<HTMLOListElement>(null);
-  const [visible, setVisible] = useState(false);
-  useEffect(() => {
-    const node = ref.current;
-    if (!node) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) {
-      setVisible(true);
-      return;
-    }
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) {
-        setVisible(true);
-        observer.disconnect();
-      }
-    }, { threshold: 0.12 });
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, []);
+function BrandLogo({ onClick }: { onClick?: () => void }) {
   return (
-    <ol ref={ref} className={'flow-line' + (compact ? ' compact' : '') + (visible ? ' visible' : '') + (activeStep !== undefined ? ' is-progress' : '')}>
-      <span className="flow-line-track" aria-hidden="true" />
-      <span className="flow-line-progress" aria-hidden="true" />
-      {steps.map((step, index) => {
-        const completed = activeStep !== undefined && index < activeStep;
-        const current = activeStep === index;
-        return <li className={'flow-step' + (completed ? ' complete' : '') + (current ? ' current' : '')} key={step.title}>
-          <span className="flow-step-index" style={{ background: step.color ?? 'var(--accent)' }} aria-hidden="true">{completed ? '✓' : index + 1}</span>
-          <div className="flow-step-copy"><h3>{step.title}</h3><p>{step.text}</p></div>
-        </li>;
-      })}
-    </ol>
+    <button className="brand-mark" onClick={onClick} aria-label="BriefReady home">
+      <span className="brand-mark-dot" />
+      <span>
+        brief<span className="brand-ready">ready</span>
+      </span>
+    </button>
   );
 }
 
-type KpiKind = 'ring' | 'dash' | 'gap' | 'orbit';
-function Kpi({ label, value, total, color, kind, onClick, active = false }: {
-  label: string; value: number; total: number; color: string; kind: KpiKind; onClick?: () => void; active?: boolean;
-}) {
-  const className = 'kpi' + (onClick ? ' is-clickable' : '') + (active ? ' active' : '');
-  const content = <>
-    <svg viewBox="0 0 76 76" data-kind={kind} role="img" aria-label={label + ': ' + value + ' of ' + total}>
-      <circle cx="38" cy="38" r="29" fill={color} stroke={color} strokeWidth="1" />
-      <text x="38" y="44" textAnchor="middle">{value}</text>
-    </svg>
-    <span className="kpi-copy"><strong>{label}</strong><small>{value} of {total}</small></span>
-  </>;
-  return onClick
-    ? <button type="button" className={className} onClick={onClick} aria-pressed={active} style={{ borderTopColor: color }}>{content}</button>
-    : <div className={className} style={{ borderTopColor: color }}>{content}</div>;
-}
-
-type ChecklistEntry = { id: string; title: string; detail: string; done: boolean; question?: string; status?: FindingType };
-function Checklist({ title, items, emptyText, onAddQuestion }: {
-  title: string; items: ChecklistEntry[]; emptyText: string; onAddQuestion?: (id: string) => void;
-}) {
-  return <section className={"checklist-group " + (title.includes("Phase 2") ? "checklist-phase2" : title.includes("To decide") ? "checklist-decisions" : "checklist-agreed")}>
-    <div className="checklist-heading"><h3>{title}</h3><span>{items.length}</span></div>
-    <ul className="checklist-list">
-      {items.length ? items.map((item) => <li key={item.id}>
-        <details>
-          <summary><span className={'checklist-mark' + (item.done ? ' done' : '') + (item.status ? ' status-' + item.status.toLowerCase().replace(' ', '-') : '')} aria-hidden="true">{item.done ? '✓' : '○'}</span><span className="checklist-title">{item.title}</span><span className="checklist-expand" aria-hidden="true">+</span></summary>
-          <div className="checklist-detail">
-            <p>{item.detail}</p>
-            {item.question ? <p className="checklist-question"><strong>Question:</strong> {item.question}</p> : !item.done ? <div className="checklist-no-question"><span>No question yet</span><button type="button" className="text-button" onClick={() => onAddQuestion?.(item.id)}>Add question <ArrowRight size={13} /></button></div> : null}
-          </div>
-        </details>
-      </li>) : <li className="checklist-empty">{emptyText}</li>}
-    </ul>
-  </section>;
-}
-
 function App() {
-  const [view, setView] = useState<View>('landing');
+  const [view, setView] = useState<View | 'landing'>('landing');
   const [mobileMenu, setMobileMenu] = useState(false);
   const [briefText, setBriefText] = useState(sampleBrief);
+  const [analysisShown, setAnalysisShown] = useState(false);
+  const [activeFilter, setActiveFilter] = useState<'All' | FindingType>('All');
   const [findings, setFindings] = useState<Finding[]>(initialFindings);
   const [questions, setQuestions] = useState<Question[]>(initialQuestions);
-  const [scopeItems, setScopeItems] = useState<ScopeItem[]>(() => buildScopeItems(initialFindings));
+  const [newQuestion, setNewQuestion] = useState('');
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  const [scopeItems, setScopeItems] = useState<ScopeItem[]>([]);
   const [backendState, setBackendState] = useState<BackendState | null>(null);
+  const [backendOnline, setBackendOnline] = useState<boolean | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-  const [analysisStep, setAnalysisStep] = useState(0);
   const [apiError, setApiError] = useState('');
   const [toast, setToast] = useState('');
-  const [activeFilter, setActiveFilter] = useState<'All' | FindingType>('All');
-  const [searchText, setSearchText] = useState('');
-  const [selectedFindingId, setSelectedFindingId] = useState('1');
-  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
-  const [newQuestion, setNewQuestion] = useState('');
-  const [focusAnalyze, setFocusAnalyze] = useState(false);
-  const [heroSelection, setHeroSelection] = useState('modern');
-  const [heroResolved, setHeroResolved] = useState<Record<string, boolean>>({});
-  const [heroQuestion, setHeroQuestion] = useState('');
-  const [heroTilt, setHeroTilt] = useState({ x: 0, y: 0 });
-  const [selectedExample, setSelectedExample] = useState<'coffee' | 'fitness' | 'saas' | 'custom'>('coffee');
-  const analyzeTextareaRef = useRef<HTMLTextAreaElement>(null);
-  const analyzeButtonRef = useRef<HTMLButtonElement>(null);
+  const [detailFinding, setDetailFinding] = useState<string | null>(null);
+  const [heroStageIdx, setHeroStageIdx] = useState(0);
+  const heroStageRef = useRef<HTMLDivElement>(null);
+  const stageCardRef = useRef<HTMLDivElement>(null);
+  const magneticCtaRef = useRef<HTMLButtonElement>(null);
 
-  const counts = useMemo(() => getCounts(findings), [findings]);
-  const unresolvedFindings = useMemo(() => findings.filter((item) => item.type === 'Unclear' || item.type === 'Missing'), [findings]);
-  const answeredCount = questions.filter((question) => question.answered).length;
-  const openQuestions = questions.filter((question) => !question.answered);
-  const heroResolvedCount = Object.values(heroResolved).filter(Boolean).length;
-  const heroClarity = Math.round((heroResolvedCount / heroPhrases.length) * 100);
-  const selectedHeroPhrase = heroPhrases.find((phrase) => phrase.id === heroSelection) ?? heroPhrases[0];
-  const filteredFindings = findings.filter((item) => {
-    const matchesFilter = activeFilter === 'All' || item.type === activeFilter;
-    const query = searchText.trim().toLowerCase();
-    const matchesSearch = !query || item.title.toLowerCase().includes(query) || item.detail.toLowerCase().includes(query) || (item.quote ?? '').toLowerCase().includes(query);
-    return matchesFilter && matchesSearch;
-  });
-  const selectedFinding = findings.find((item) => item.id === selectedFindingId) ?? filteredFindings[0] ?? findings[0];
-  const phaseOne = scopeItems.filter((item) => item.column === 'phase1');
-  const phaseTwo = scopeItems.filter((item) => item.column === 'phase2');
-  const decisionItems = scopeItems.filter((item) => item.column === 'decision');
-  const projectTitle = useMemo(() => {
-    const text = (backendState?.original ?? briefText).toLowerCase();
-    if (text.includes('coffee')) return 'Coffee Brand Website';
-    if (text.includes('fitness') || text.includes('studio')) return 'Fitness Studio Platform';
-    if (text.includes('dashboard') || text.includes('sales team')) return 'Sales Team Dashboard';
-    if (backendState?.domain === 'video') return 'Video Production Project';
-    if (backendState?.domain === 'website') return 'Website Project';
-    return findings.length ? 'Client Project Brief' : 'Untitled project';
-  }, [backendState, briefText, findings.length]);
-  const today = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date());
-  const scan = useMemo(() => quickScan(briefText), [briefText]);
+  const heroStages = useMemo(
+    () => [
+      { id: 'message', label: '01 Message', status: 'Raw client input', footerLeft: '1 unstructured message', footerRight: 'Ready to extract' },
+      { id: 'extract', label: '02 Extract', status: 'Requirement extraction', footerLeft: '3 core topics detected', footerRight: 'Separating facts' },
+      { id: 'evidence', label: '03 Evidence', status: 'Evidence verification', footerLeft: 'Exact quotes attached', footerRight: '1 confirmed · 2 unclear' },
+      { id: 'questions', label: '04 Questions', status: 'Clarification questions', footerLeft: '2 targeted questions', footerRight: 'Closing ambiguity' },
+      { id: 'scope', label: '05 Scope', status: 'Organized scope', footerLeft: 'Phase 1 vs Phase 2', footerRight: 'Boundaries clear' },
+      { id: 'brief', label: '06 Brief', status: 'Final brief', footerLeft: 'Agreed project plan', footerRight: 'Ready for sign-off' },
+    ],
+    [],
+  );
 
-  const notify = (message: string) => {
+  const notify = useCallback((message: string) => {
     setToast(message);
-    window.setTimeout(() => setToast(''), 1800);
-  };
+    window.setTimeout(() => setToast(''), 2800);
+  }, []);
 
-  const openWorkspace = (destination: View = 'overview', focus = false) => {
+  const openWorkspace = (destination: View = 'overview') => {
     setView(destination);
     setMobileMenu(false);
-    setFocusAnalyze(focus || destination === 'analyze');
-    setApiError('');
-    window.scrollTo({ top: 0, behavior: 'auto' });
-  };
-
-  const goLanding = () => {
-    setView('landing');
-    setMobileMenu(false);
-    window.scrollTo({ top: 0, behavior: 'auto' });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'auto' });
-    if (view === 'analyze' && focusAnalyze) {
-      requestAnimationFrame(() => {
-        analyzeTextareaRef.current?.focus();
-        analyzeTextareaRef.current?.setSelectionRange(analyzeTextareaRef.current.value.length, analyzeTextareaRef.current.value.length);
-        if (analyzeButtonRef.current) {
-          analyzeButtonRef.current.classList.remove('attention-once');
-          void analyzeButtonRef.current.offsetWidth;
-          analyzeButtonRef.current.classList.add('attention-once');
-        }
-      });
-      setFocusAnalyze(false);
-    }
-  }, [view, focusAnalyze]);
-
-  useEffect(() => {
-    const openForPrint = () => {
-      document.querySelectorAll<HTMLDetailsElement>('.brief-paper details').forEach((detail) => {
-        detail.dataset.wasOpen = String(detail.open);
-        detail.open = true;
-      });
+    if (!mobileMenu) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileMenu(false);
     };
-    const restoreAfterPrint = () => {
-      document.querySelectorAll<HTMLDetailsElement>('.brief-paper details').forEach((detail) => {
-        if (detail.dataset.wasOpen !== undefined) {
-          detail.open = detail.dataset.wasOpen === 'true';
-          delete detail.dataset.wasOpen;
-        }
-      });
+    const onResize = () => {
+      if (window.innerWidth > 960) setMobileMenu(false);
     };
-    window.addEventListener('beforeprint', openForPrint);
-    window.addEventListener('afterprint', restoreAfterPrint);
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('resize', onResize);
     return () => {
-      window.removeEventListener('beforeprint', openForPrint);
-      window.removeEventListener('afterprint', restoreAfterPrint);
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', onResize);
     };
+  }, [mobileMenu]);
+
+  useEffect(() => {
+    checkHealth()
+      .then(() => setBackendOnline(true))
+      .catch(() => setBackendOnline(false));
   }, []);
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem('briefready.draft');
-      if (saved && saved.trim()) setBriefText(saved);
-    } catch {
-      // Storage can be unavailable in private browsing.
-    }
-  }, []);
+    if (view !== 'landing') return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-  const updateDraft = (value: string) => {
-    setBriefText(value);
-    try { localStorage.setItem('briefready.draft', value); } catch { /* Keep in-memory draft. */ }
-  };
+    const ctx = gsap.context(() => {
+      gsap.from('.hero-copy > *', {
+        y: 22,
+        opacity: 0,
+        duration: 0.72,
+        stagger: 0.08,
+        ease: 'power3.out',
+      });
 
-  const continueToAnalysis = () => {
-    updateDraft(briefText);
-    openWorkspace('analyze', true);
-  };
+      const tl = gsap.timeline({ delay: 0.18 });
+      tl.from('.hero-stage', { y: 18, opacity: 0, rotateX: 4, duration: 0.65, ease: 'power3.out' })
+        .from('.stage-message', { y: 14, opacity: 0, duration: 0.45, ease: 'power2.out' }, '-=0.3')
+        .from('.stage-finding-row', { y: 10, opacity: 0, duration: 0.4, stagger: 0.09, ease: 'power2.out' }, '-=0.2')
+        .from('.stage-scope-bar', { y: 8, opacity: 0, duration: 0.4, ease: 'power2.out' }, '-=0.15');
 
-  const applyAnalyzeResult = (result: AnalyzeResponse) => {
-    const nextFindings = mapFindings(result.findings ?? result.state.findings ?? []);
-    const nextQuestions = result.questions?.length ? mapQuestions(result.questions, result.state.replies) : questionsFromFindings(nextFindings);
-    const backendItems = result.scope ?? result.state.scope ?? [];
-    setBackendState(result.state);
-    setFindings(nextFindings);
-    setQuestions(nextQuestions);
-    setScopeItems(buildScopeItems(nextFindings, backendItems));
-    setSelectedFindingId(nextFindings[0]?.id ?? '');
-    setActiveFilter('All');
-  };
+      gsap.utils.toArray<HTMLElement>('.reveal-section').forEach((el) => {
+        gsap.from(el, {
+          y: 24,
+          opacity: 0,
+          duration: 0.65,
+          ease: 'power2.out',
+          scrollTrigger: { trigger: el, start: 'top 86%', once: true },
+        });
+      });
+
+      // Controlled 3D pointer parallax on hero stage
+      const stageEl = stageCardRef.current;
+      if (stageEl && window.matchMedia('(pointer: fine)').matches) {
+        const rx = gsap.quickTo(stageEl, 'rotationX', { duration: 0.45, ease: 'power2.out' });
+        const ry = gsap.quickTo(stageEl, 'rotationY', { duration: 0.45, ease: 'power2.out' });
+        const onMove = (e: PointerEvent) => {
+          const rect = stageEl.getBoundingClientRect();
+          const nx = (e.clientX - rect.left) / rect.width - 0.5;
+          const ny = (e.clientY - rect.top) / rect.height - 0.5;
+          rx(-ny * 6);
+          ry(nx * 7);
+        };
+        const onLeave = () => {
+          rx(0);
+          ry(0);
+        };
+        stageEl.addEventListener('pointermove', onMove);
+        stageEl.addEventListener('pointerleave', onLeave);
+      }
+
+      // Magnetic primary CTA
+      const ctaEl = magneticCtaRef.current;
+      if (ctaEl && window.matchMedia('(pointer: fine)').matches) {
+        const xTo = gsap.quickTo(ctaEl, 'x', { duration: 0.3, ease: 'power3.out' });
+        const yTo = gsap.quickTo(ctaEl, 'y', { duration: 0.3, ease: 'power3.out' });
+        const onMove = (e: PointerEvent) => {
+          const rect = ctaEl.getBoundingClientRect();
+          const dx = (e.clientX - (rect.left + rect.width / 2)) * 0.18;
+          const dy = (e.clientY - (rect.top + rect.height / 2)) * 0.18;
+          xTo(dx);
+          yTo(dy);
+        };
+        const onLeave = () => {
+          xTo(0);
+          yTo(0);
+        };
+        ctaEl.addEventListener('pointermove', onMove);
+        ctaEl.addEventListener('pointerleave', onLeave);
+      }
+    }, heroStageRef);
+
+    const timer = window.setInterval(() => {
+      setHeroStageIdx((prev) => (prev + 1) % 6);
+    }, 3200);
+
+    return () => {
+      window.clearInterval(timer);
+      ctx.revert();
+    };
+  }, [view]);
+
+  const applyAnalyzeResult = useCallback(
+    async (res: {
+      state: BackendState;
+      findings?: BackendFinding[];
+      questions?: BackendQuestion[];
+      scope?: BackendScopeItem[];
+    }) => {
+      setBackendState(res.state);
+      const nextFindings = res.findings ?? res.state.findings ?? [];
+      setFindings(mapFindings(nextFindings));
+      if (res.questions) {
+        setQuestions(mapQuestions(res.questions, res.state.replies));
+      }
+      const nextScope = res.scope ?? res.state.scope;
+      if (nextScope && nextScope.length > 0) {
+        setScopeItems(mapScope(nextScope));
+      } else {
+        try {
+          const scopeRes = await updateScope(res.state, []);
+          setBackendState(scopeRes.state);
+          if (scopeRes.items.length > 0) {
+            setScopeItems(mapScope(scopeRes.items));
+          }
+        } catch {
+          // Keep current scopeItems if /api/scope fails
+        }
+      }
+      setAnalysisShown(true);
+      setApiError('');
+    },
+    [],
+  );
 
   const handleAnalyze = async () => {
     const text = briefText.trim();
-    if (!text) { setApiError('Please enter a client message to analyze.'); return; }
+    if (!text) {
+      setApiError('Please enter a client message to analyze.');
+      return;
+    }
     setIsAnalyzing(true);
-    setAnalysisStep(0);
     setApiError('');
-    const progressTimer = window.setInterval(() => setAnalysisStep((current) => Math.min(3, current + 1)), 600);
     try {
-      const result = await analyzeBrief(text, backendState);
-      applyAnalyzeResult(result);
-      setAnalysisStep(4);
-      notify('Analysis complete. Your findings are ready.');
-      openWorkspace('findings');
-    } catch (error) {
-      setApiError(error instanceof Error ? error.message : 'Analysis failed. Please try again.');
+      const res = await analyzeBrief(text, backendState);
+      await applyAnalyzeResult(res);
+      notify('Brief analyzed with live backend.');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Analysis failed';
+      setApiError(msg);
+      notify(msg);
     } finally {
-      window.clearInterval(progressTimer);
       setIsAnalyzing(false);
     }
   };
@@ -371,432 +342,875 @@ function App() {
   const handleSendReply = async (questionId: string) => {
     const reply = (replyDrafts[questionId] ?? '').trim();
     if (!reply) return;
-    const question = questions.find((item) => item.id === questionId);
+    if (!backendState) {
+      setQuestions((items) =>
+        items.map((q) => (q.id === questionId ? { ...q, answered: true, answer: reply } : q)),
+      );
+      setReplyDrafts((prev) => ({ ...prev, [questionId]: '' }));
+      notify('Reply recorded locally. Analyze a brief first to sync with backend.');
+      return;
+    }
     setIsSaving(true);
     setApiError('');
     try {
-      if (backendState && !questionId.startsWith('local-')) {
-        const result = await submitReply(backendState, questionId, reply);
-        applyAnalyzeResult(result);
-      } else {
-        setQuestions((items) => items.map((item) => item.id === questionId ? { ...item, answered: true, answer: reply } : item));
-        if (question?.findingId) {
-          setFindings((items) => items.map((item) => item.id === question.findingId ? { ...item, type: 'Confirmed', detail: item.detail + ' Client reply: ' + reply } : item));
-          setScopeItems((items) => items.map((item) => item.id === question.findingId ? { ...item, status: 'Confirmed', column: 'phase1' } : item));
-        }
-      }
-      setReplyDrafts((previous) => ({ ...previous, [questionId]: '' }));
-      notify('Reply saved and the brief updated.');
-    } catch (error) {
-      setApiError(error instanceof Error ? error.message : 'Unable to save this reply.');
+      const res = await submitReply(backendState, questionId, reply);
+      await applyAnalyzeResult(res);
+      setReplyDrafts((prev) => ({ ...prev, [questionId]: '' }));
+      notify('Client reply processed and findings updated.');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to submit reply';
+      setApiError(msg);
+      notify(msg);
     } finally {
       setIsSaving(false);
     }
   };
 
+  const counts = useMemo(
+    () => ({
+      Confirmed: findings.filter((item) => item.type === 'Confirmed').length,
+      Unclear: findings.filter((item) => item.type === 'Unclear').length,
+      Missing: findings.filter((item) => item.type === 'Missing').length,
+      'AI Suggestion': findings.filter((item) => item.type === 'AI Suggestion').length,
+    }),
+    [findings],
+  );
+
+  const filteredFindings = useMemo(
+    () => findings.filter((item) => activeFilter === 'All' || item.type === activeFilter),
+    [activeFilter, findings],
+  );
+
+  const moveScope = async (id: string, phase: 1 | 2) => {
+    setScopeItems((items) => items.map((item) => (item.id === id ? { ...item, phase } : item)));
+    if (!backendState) return;
+    try {
+      const res = await updateScope(backendState, [{ type: 'setPhase', id, phase }]);
+      setBackendState(res.state);
+      setScopeItems(mapScope(res.items));
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to update scope';
+      setApiError(msg);
+      notify(msg);
+    }
+  };
+
+  const toggleScope = async (id: string) => {
+    const target = scopeItems.find((i) => i.id === id);
+    const nextIncluded = target ? !target.included : true;
+    setScopeItems((items) =>
+      items.map((item) => (item.id === id ? { ...item, included: nextIncluded } : item)),
+    );
+    if (!backendState) return;
+    try {
+      const res = await updateScope(backendState, [
+        { type: 'setLevel', id, level: nextIncluded ? 'required' : 'optional' },
+      ]);
+      setBackendState(res.state);
+      setScopeItems(mapScope(res.items));
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to update scope';
+      setApiError(msg);
+      notify(msg);
+    }
+  };
+
   const addQuestion = () => {
-    const value = newQuestion.trim();
-    if (!value) return;
-    setQuestions((items) => [...items, { id: 'custom-' + Date.now(), text: value, reason: 'Added to clarify the agreed project.', answered: false }]);
+    const text = newQuestion.trim();
+    if (!text) return;
+    setQuestions((items) => [
+      ...items,
+      { id: `custom-${Date.now()}`, text, reason: 'Added manually.', answered: false },
+    ]);
     setNewQuestion('');
     notify('Question added.');
   };
 
-  const copyText = async (value: string, message = 'Copied to clipboard') => {
-    try { await navigator.clipboard.writeText(value); }
-    catch {
-      const element = document.createElement('textarea');
-      element.value = value;
-      element.style.position = 'fixed';
-      element.style.opacity = '0';
-      document.body.appendChild(element);
-      element.select();
-      document.execCommand('copy');
-      element.remove();
-    }
-    notify(message);
-  };
-
-  const messageToClient = useMemo(() => {
-    const list = openQuestions.map((question, index) => (index + 1) + '. ' + question.text);
-    return ['Hi [Client name],', '', 'Thanks for the brief. Before we start, could you help with a few quick questions?', '', ...(list.length ? list : ['No open questions at the moment.']), '', 'Once we have your answers, we can lock the scope and timeline.', '', 'Thanks!'].join('\n');
-  }, [openQuestions]);
-
-  const moveScope = async (id: string, column: ScopeColumn) => {
-    const item = scopeItems.find((candidate) => candidate.id === id);
-    if (!item) return;
-    setScopeItems((items) => items.map((candidate) => candidate.id === id ? { ...candidate, column } : candidate));
-    if (!backendState || !item.backendId || column === 'decision') return;
-    try {
-      const result = await updateScope(backendState, [
-        { type: 'setPhase', id: item.backendId, phase: column === 'phase1' ? 1 : 2 },
-        { type: 'setLevel', id: item.backendId, level: column === 'phase1' ? 'required' : 'optional' },
-      ]);
-      setBackendState(result.state);
-      setScopeItems((items) => items.map((candidate) => {
-        const updated = result.items.find((scope) => scope.id === candidate.backendId);
-        return updated ? { ...candidate, column: updated.phase === 1 ? 'phase1' : 'phase2', note: updated.acceptance || candidate.note } : candidate;
-      }));
-    } catch (error) {
-      notify(error instanceof Error ? error.message : 'Scope could not be saved.');
-    }
-  };
-
-  const resetScope = () => {
-    setScopeItems(buildScopeItems(findings, backendState?.scope ?? []));
-    notify('Scope returned to its suggested starting point.');
-  };
-
-  const questionForFinding = (finding: Finding) => {
-    const existing = questions.find((question) => question.findingId === finding.id && !question.answered);
-    if (!existing) setQuestions((items) => [...items, { id: 'local-' + finding.id + '-' + Date.now(), findingId: finding.id, text: 'Could you clarify ' + finding.title.toLowerCase() + '?', reason: finding.detail, answered: false }]);
-    openWorkspace('questions');
-  };
-
-  const markdownBrief = () => {
-    const section = (title: string, items: Array<{ title: string; detail?: string; note?: string }>) => [
-      '## ' + title,
-      ...(items.length ? items.map((item) => '- **' + item.title + '** — ' + (item.detail ?? item.note ?? '')) : ['Nothing here yet.']),
-      '',
-    ];
-    return [
-      '# ' + projectTitle,
-      'Project brief · ' + today,
-      '',
-      counts.confirmed + ' requirements are confirmed. ' + counts.open + ' decisions remain open. Phase 1 includes ' + phaseOne.length + ' items and Phase 2 includes ' + phaseTwo.length + '.',
-      '',
-      ...section('Confirmed requirements', findings.filter((item) => item.type === 'Confirmed')),
-      ...section('Open decisions', unresolvedFindings),
-      ...section('Phase 1 · Required for launch', phaseOne),
-      ...section('Phase 2 · Later', phaseTwo),
-      'Prepared with BriefReady',
-    ].join('\n');
-  };
-
   const exportBrief = async () => {
-    let output = markdownBrief();
+    let text = '';
     if (backendState) {
       try {
-        const result = await generateBrief(backendState, 'markdown', true);
-        if (typeof result.brief === 'string' && result.brief.trim()) output = result.brief;
-      } catch { /* Use the locally assembled document if export endpoint is unavailable. */ }
+        const res = await generateBrief(backendState, 'markdown', true);
+        text = typeof res.brief === 'string' ? res.brief : JSON.stringify(res.brief, null, 2);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Failed to generate brief from backend';
+        setApiError(msg);
+        notify(msg);
+        return;
+      }
+    } else {
+      const included = scopeItems.filter((item) => item.included);
+      text = [
+        'BRIEFREADY — PROJECT BRIEF',
+        '',
+        'CONFIRMED REQUIREMENTS',
+        ...findings.filter((f) => f.type === 'Confirmed').map((f) => `- ${f.title}: ${f.detail}`),
+        '',
+        'UNRESOLVED DECISIONS',
+        ...findings
+          .filter((f) => f.type === 'Unclear' || f.type === 'Missing')
+          .map((f) => `- ${f.title}: ${f.detail}`),
+        '',
+        'SCOPE',
+        ...included.map((i) => `- Phase ${i.phase}: ${i.title}`),
+      ].join('\n');
     }
-    const blob = new Blob([output], { type: 'text/markdown;charset=utf-8' });
+    const blob = new Blob([text], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = 'briefready-project-brief.md';
+    anchor.download = backendState ? 'briefready-project-brief.md' : 'briefready-sample-brief.txt';
     anchor.click();
     URL.revokeObjectURL(url);
-    notify('Project brief exported.');
+    notify('Project brief downloaded.');
   };
 
-  const setFindingFilter = (filter: 'All' | FindingType) => {
-    setActiveFilter(filter);
-    const first = findings.find((item) => filter === 'All' || item.type === filter);
-    if (first) setSelectedFindingId(first.id);
-  };
-
-  const workflowDefinitions = [
-    { id: 'analyze' as View, title: 'Analyze brief', note: 'Extract the client request', icon: FileText, complete: Boolean(backendState) },
-    { id: 'findings' as View, title: 'Review findings', note: 'Check evidence and gaps', icon: Gauge, complete: Boolean(backendState) && findings.length > 0 },
-    { id: 'questions' as View, title: 'Ask questions', note: 'Close the open decisions', icon: MessageCircle, complete: Boolean(backendState) && unresolvedFindings.length === 0 },
-    { id: 'scope' as View, title: 'Shape scope', note: 'Set launch and later work', icon: Layers3, complete: Boolean(backendState) && scopeItems.length > 0 && decisionItems.length === 0 },
-    { id: 'final' as View, title: 'Final brief', note: 'Prepare for agreement', icon: ClipboardCopy, complete: Boolean(backendState) && unresolvedFindings.length === 0 },
-  ];
-  const nextWorkflowIndex = workflowDefinitions.findIndex((item) => !item.complete);
-  const workflow = workflowDefinitions.map((item, index) => ({ ...item, state: item.complete ? 'Done' : index === nextWorkflowIndex ? 'Next' : 'Waiting' }));
-
-  const navigateFilter = (filter: 'All' | FindingType) => { setFindingFilter(filter); openWorkspace('findings'); };
-
-  const heroMouseMove = (event: MouseEvent<HTMLDivElement>) => {
-    if (window.matchMedia('(pointer: coarse)').matches || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    const x = ((event.clientX - rect.left) / rect.width - 0.5) * 2;
-    const y = ((event.clientY - rect.top) / rect.height - 0.5) * 2;
-    setHeroTilt({ x: x * 6, y: y * -4 });
-  };
-
-  const resetHero = () => { setHeroTilt({ x: 0, y: 0 }); setHeroResolved({}); setHeroQuestion(''); setHeroSelection('modern'); };
-  const phraseStatus = (id: string) => heroResolved[id] ? 'Confirmed' : heroPhrases.find((phrase) => phrase.id === id)?.type ?? 'Unclear';
-  const resolveHeroPhrase = () => {
-    setHeroResolved((current) => ({ ...current, [selectedHeroPhrase.id]: true }));
-    setHeroQuestion(selectedHeroPhrase.question);
-  };
-
-  return view === 'landing' ? (
-    <div className="landing-page">
-      <header className="site-nav">
-        <div className="container nav-inner">
-          <Brand onClick={goLanding} />
-          <nav className="nav-links" aria-label="Landing navigation"><a href="#problem">The problem</a><a href="#how">How it works</a></nav>
-          <div className="nav-actions">
-            <button className="btn btn3d ghost btn-secondary btn-sm" onClick={() => openWorkspace('overview')}>Workspace</button>
-            <button className="btn btn3d btn-primary btn-sm" onClick={() => openWorkspace('analyze', true)}>Analyze brief <span className="arrow"><ArrowUpRight size={14} /></span></button>
-          </div>
-          <button className="menu-toggle" onClick={() => setMobileMenu((value) => !value)} aria-label="Toggle navigation">{mobileMenu ? <X size={19} /> : <Menu size={19} />}</button>
-        </div>
-        {mobileMenu && <div className="mobile-nav container"><a href="#problem" onClick={() => setMobileMenu(false)}>The problem</a><a href="#how" onClick={() => setMobileMenu(false)}>How it works</a><button className="btn btn3d btn-primary" onClick={() => openWorkspace('analyze', true)}>Analyze brief</button></div>}
-      </header>
-
-      <main>
-        <section className="hero-section">
-          <div className="container hero-grid">
-            <div className="hero-copy">
-              <span className="eyebrow"><span className="eyebrow-line" />Clarity before commitment</span>
-              <h1>Turn unclear briefs into <em>agreed scope.</em></h1>
-              <p>BriefReady transforms scattered client conversations into clear requirements, evidence-backed decisions and an agreed project scope.</p>
-              <div className="hero-actions"><button className="btn btn3d btn-primary" onClick={() => openWorkspace('analyze', true)}>Analyze a brief <span className="arrow"><ArrowUpRight size={15} /></span></button><a className="btn btn3d ghost btn-secondary" href="#how">How it works <ArrowRight size={15} /></a></div>
+  if (view === 'landing') {
+    return (
+      <div ref={heroStageRef}>
+        <header className="site-header">
+          <div className="wrap site-header-inner">
+            <BrandLogo onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} />
+            <nav className="site-nav">
+              <a href="#problem">The problem</a>
+              <a href="#process">How it works</a>
+            </nav>
+            <div className="site-header-actions">
+              <button className="btn btn-quiet" onClick={() => openWorkspace('overview')}>
+                Workspace
+              </button>
+              <button className="btn btn-primary btn-sm" onClick={() => openWorkspace('analyze')}>
+                Analyze brief <ArrowUpRight size={15} />
+              </button>
             </div>
+            <button
+              className="mobile-menu-btn"
+              onClick={() => setMobileMenu(!mobileMenu)}
+              aria-label={mobileMenu ? 'Close navigation' : 'Open navigation'}
+              aria-expanded={mobileMenu}
+            >
+              {mobileMenu ? <X size={18} /> : <Menu size={18} />}
+            </button>
+          </div>
+          {mobileMenu && (
+            <>
+              <div className="menu-scrim" onClick={() => setMobileMenu(false)} aria-hidden="true" />
+              <div className="mobile-drawer" role="navigation" aria-label="Site navigation">
+                <a href="#problem" className="drawer-link" onClick={() => setMobileMenu(false)}>
+                  The problem
+                </a>
+                <a href="#process" className="drawer-link" onClick={() => setMobileMenu(false)}>
+                  How it works
+                </a>
+                <button className="drawer-link" onClick={() => openWorkspace('overview')}>
+                  Workspace
+                </button>
+                <button className="btn btn-primary drawer-cta" onClick={() => openWorkspace('analyze')}>
+                  Analyze brief <ArrowUpRight size={16} />
+                </button>
+              </div>
+            </>
+          )}
+        </header>
 
-            <div className="hero-explorer-wrap" onMouseMove={heroMouseMove} onMouseLeave={() => setHeroTilt({ x: 0, y: 0 })}>
-              <div className="hero-explorer" style={{ transform: 'rotateY(' + heroTilt.x + 'deg) rotateX(' + heroTilt.y + 'deg)' }}>
-                <div className="explorer-head">
-                  <div><span className="micro-label">Live Brief Explorer</span><strong>Client message</strong></div>
-                  <div className="clarity-meter">
-                    <span>Clarity <b>{heroClarity}%</b></span>
-                    <div className="meter-track" role="img" aria-label={heroClarity + '% of phrases resolved'}>
-                      {heroPhrases.map((phrase) => <span key={phrase.id} className={'meter-segment' + (heroResolved[phrase.id] ? ' filled' : '') + ' meter-' + phraseStatus(phrase.id).toLowerCase().replace(' ', '-')} />)}
-                    </div>
-                  </div>
-                </div>
-                <p className="explorer-message">
-                  We need a <button className={'phrase phrase-' + phraseStatus('modern').toLowerCase()} onClick={() => { setHeroSelection('modern'); setHeroQuestion(''); }}>modern</button> website for our coffee brand. Customers should <button className={'phrase phrase-' + phraseStatus('browse').toLowerCase()} onClick={() => { setHeroSelection('browse'); setHeroQuestion(''); }}>browse coffees and order online</button>. We need it <button className={'phrase phrase-' + phraseStatus('quickly').toLowerCase()} onClick={() => { setHeroSelection('quickly'); setHeroQuestion(''); }}>quickly</button>. <button className={'phrase phrase-' + phraseStatus('checkout').toLowerCase()} onClick={() => { setHeroSelection('checkout'); setHeroQuestion(''); }}>Checkout</button> should be simple.
+        <main>
+          <section className="hero">
+            <div className="wrap hero-grid">
+              <div className="hero-copy">
+                <span className="hero-kicker">Clarity before commitment</span>
+                <h1 className="hero-title">
+                  Turn unclear briefs into <em>agreed scope.</em>
+                </h1>
+                <p className="hero-subtitle">
+                  BriefReady transforms scattered client conversations into clear requirements,
+                  evidence-backed decisions and an agreed project scope.
                 </p>
-                <div className="finding-panel" aria-live="polite">
-                  <div className="finding-panel-top"><StatusChip status={phraseStatus(selectedHeroPhrase.id)} /><span className="micro-label">Selected phrase</span></div>
-                  <h3>{selectedHeroPhrase.title}</h3>
-                  <p>{heroResolved[selectedHeroPhrase.id] ? (heroQuestion || 'Marked resolved in this interactive example. No client message was sent.') : selectedHeroPhrase.detail}</p>
-                  {heroResolvedCount === heroPhrases.length ? <div className="ready-state"><CheckCircle2 size={17} />All four phrases resolved</div> : !heroResolved[selectedHeroPhrase.id] ? <button className="btn btn3d ghost btn-secondary btn-sm" onClick={resolveHeroPhrase}>Mark as clarified <ArrowRight size={14} /></button> : <span className="resolved-note"><Check size={14} />Resolved in demo</span>}
+                <div className="hero-cta-row">
+                  <button
+                    ref={magneticCtaRef}
+                    className="btn btn-primary"
+                    onClick={() => openWorkspace('analyze')}
+                  >
+                    Analyze a brief <ArrowUpRight size={16} className="icon-arrow-up-right" />
+                  </button>
+                  <a className="btn btn-quiet" href="#process">
+                    How it works <ArrowRight size={15} className="icon-arrow-right" />
+                  </a>
                 </div>
-                <div className="explorer-foot">
-                  <span>Choose a phrase to inspect its status</span>
-                  <div className="explorer-foot-actions">
-                    <button className="text-button" onClick={resetHero}><RotateCcw size={13} />Reset</button>
-                    {heroResolvedCount === heroPhrases.length && <button className="btn btn3d btn-primary btn-sm" onClick={() => openWorkspace('overview')}>Open workspace <ArrowUpRight size={14} /></button>}
+              </div>
+
+              <div className="hero-stage-wrap">
+                <div
+                  ref={stageCardRef}
+                  className="hero-stage"
+                  aria-label="BriefReady analysis demonstration"
+                >
+                  <div className="stage-header">
+                    <span className="stage-indicator">
+                      <span className="stage-dot" />
+                      {heroStages[heroStageIdx].status}
+                    </span>
+                    <span>Evidence attached</span>
+                  </div>
+
+                  <div className="stage-journey-bar" role="tablist" aria-label="BriefReady workflow stages">
+                    {heroStages.map((st, idx) => (
+                      <button
+                        key={st.id}
+                        role="tab"
+                        aria-selected={heroStageIdx === idx}
+                        className={`stage-step-pill ${heroStageIdx === idx ? 'active' : ''}`}
+                        onClick={() => setHeroStageIdx(idx)}
+                      >
+                        {st.label}
+                      </button>
+                    ))}
+                  </div>
+
+                <div className="stage-message">
+                  <span className="stage-label">Client message</span>
+                  <p>
+                    “We need a <mark>modern</mark> website for our coffee brand. Customers should
+                    browse coffees and order online. We need it <mark>quickly</mark>.”
+                  </p>
+                </div>
+
+                <div className="stage-findings">
+                  <div className="stage-finding-row">
+                    <div className="stage-finding-left">
+                      <div>
+                        <b>Product browsing &amp; online ordering</b>
+                        <small>Directly stated in client message</small>
+                      </div>
+                    </div>
+                    <span className="stage-tag tag-confirmed">Confirmed</span>
+                  </div>
+
+                  <div className="stage-finding-row">
+                    <div className="stage-finding-left">
+                      <div>
+                        <b>“Modern” direction &amp; “quickly” timeline</b>
+                        <small>Needs visual references and exact date</small>
+                      </div>
+                    </div>
+                    <span className="stage-tag tag-unclear">Unclear</span>
+                  </div>
+
+                  <div className="stage-finding-row">
+                    <div className="stage-finding-left">
+                      <div>
+                        <b>Payment &amp; shipping rules</b>
+                        <small>Not yet provided by client</small>
+                      </div>
+                    </div>
+                    <span className="stage-tag tag-missing">Missing</span>
                   </div>
                 </div>
+
+                <div className="stage-scope-bar">
+                  <span>{heroStages[heroStageIdx].footerLeft}</span>
+                  <strong>{heroStages[heroStageIdx].footerRight}</strong>
+                </div>
+              </div>
               </div>
             </div>
-          </div>
-        </section>
+          </section>
 
-        <section className="problem-section" id="problem">
-          <div className="container">
-            <div className="section-heading"><span className="eyebrow"><span className="eyebrow-line" />The cost of guessing</span><h2>A vague brief is an <em>expensive</em> starting point.</h2><p>Unchecked assumptions turn promising projects into rounds of rework. BriefReady keeps every requirement tied to what the client actually said.</p></div>
-            <div className="guess-flow" aria-label="Vague brief leads to different assumptions, rework and disputed scope">
-              <span>Vague brief</span><ArrowRight aria-hidden="true" />
-              <span>Different assumptions</span><ArrowRight aria-hidden="true" />
-              <span>Rework</span><ArrowRight aria-hidden="true" />
-              <span>Disputed scope</span>
-            </div>
-          </div>
-        </section>
-
-        <section className="how-section" id="how">
-          <div className="container">
-            <div className="section-heading"><span className="eyebrow"><span className="eyebrow-line" />How it works</span><h2>Three steps from message to agreement.</h2></div>
-            <FlowLine steps={[
-              { title: 'Analyze the brief', text: 'Extract intent, constraints and the original client wording.', color: 'var(--accent)' },
-              { title: 'Review evidence and gaps', text: 'Separate confirmed facts from unclear items, missing details and suggestions.', color: 'var(--ai-fg)' },
-              { title: 'Clarify and agree scope', text: 'Ask focused questions, process replies and prepare the delivery boundary.', color: 'var(--ok-fg)' },
-            ]} />
-          </div>
-        </section>
-
-        <section className="try-section">
-          <div className="container try-grid">
-            <div className="try-copy"><span className="eyebrow"><span className="eyebrow-line" />Try it</span><h2>Start with the message. <em>Leave with clarity.</em></h2><p>Paste a real client request. BriefReady will extract requirements, flag what’s unclear and build your scope.</p>
-              <div className="try-checks"><span><CheckCircle2 size={17} />Original wording preserved</span><span><CheckCircle2 size={17} />Findings linked to evidence</span><span><CheckCircle2 size={17} />Questions and scope in one flow</span></div>
-            </div>
-            <div className="try-card"><label htmlFor="landing-draft">Client message</label><textarea id="landing-draft" value={briefText} onChange={(event) => updateDraft(event.target.value)} /><div className="quick-scan" aria-live="polite">
-                <div><span className="micro-label">Quick scan · local word check</span><span className="quick-scan-disclaimer">Not an AI assessment</span></div>
-                <p><strong>{scan.words}</strong> words <span className="quick-scan-divider">/</span> Vague wording: {scan.vague.length ? scan.vague.map((word) => <u key={word}>{word}</u>) : <span className="quick-scan-clear">No matches found</span>}</p>
+          <section className="editorial-section reveal-section" id="problem">
+            <div className="wrap">
+              <div className="section-header">
+                <span className="section-eyebrow">The cost of guessing</span>
+                <h2 className="section-title">
+                  A vague brief is an <em>expensive</em> starting point.
+                </h2>
+                <p className="section-lead">
+                  Unchecked assumptions turn promising projects into rounds of rework. BriefReady
+                  keeps every requirement tied to what the client actually said.
+                </p>
               </div>
-              <div className="try-card-foot"><span>Draft saved in this browser</span><button className="btn btn3d btn-primary" onClick={continueToAnalysis}>Continue to analysis <span className="arrow"><ArrowRight size={15} /></span></button></div></div>
-          </div>
-        </section>
-      </main>
+              <div className="editorial-three-col">
+                <article className="editorial-card">
+                  <span className="editorial-card-num">01</span>
+                  <h3>Different assumptions</h3>
+                  <p>Client and builder picture two different products when “modern” goes undefined.</p>
+                </article>
+                <article className="editorial-card">
+                  <span className="editorial-card-num">02</span>
+                  <h3>Rework piles up</h3>
+                  <p>Decisions are revisited after implementation begins instead of before.</p>
+                </article>
+                <article className="editorial-card">
+                  <span className="editorial-card-num">03</span>
+                  <h3>Scope gets disputed</h3>
+                  <p>Clear boundaries between Phase 1 essentials and later ideas prevent surprises.</p>
+                </article>
+              </div>
+            </div>
+          </section>
 
-      <footer className="landing-footer"><div className="container footer-grid"><div><Brand onClick={goLanding} /><p>Evidence-backed project briefs.</p></div><div className="footer-links"><a href="#problem">The problem</a><a href="#how">How it works</a><button onClick={() => openWorkspace('overview')}>Workspace</button></div><span>© 2026 BriefReady</span></div></footer>
-    </div>
-  ) : (
+          <section className="editorial-section-dark reveal-section" id="process">
+            <div className="wrap">
+              <div className="section-header">
+                <span className="section-eyebrow">The BriefReady flow</span>
+                <h2 className="section-title">
+                  Clarity is a process, <em>not a guess.</em>
+                </h2>
+                <p className="section-lead">
+                  Every step preserves the original client wording so decisions remain traceable.
+                </p>
+              </div>
+              <div className="process-grid">
+                <div className="process-item">
+                  <span>01</span>
+                  <b>Analyze brief</b>
+                  <p>Extract intent, constraints, and ambiguity from raw client messages.</p>
+                </div>
+                <div className="process-item">
+                  <span>02</span>
+                  <b>Evidence &amp; findings</b>
+                  <p>Separate confirmed facts from unclear items, missing details, and suggestions.</p>
+                </div>
+                <div className="process-item">
+                  <span>03</span>
+                  <b>Clarify &amp; agree scope</b>
+                  <p>Ask focused questions, process replies, and export a structured final brief.</p>
+                </div>
+              </div>
+            </div>
+          </section>
+        </main>
+
+        <footer className="site-footer">
+          <div className="wrap site-footer-inner">
+            <BrandLogo onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} />
+            <span>Evidence-backed project briefs</span>
+            <span>© 2026 BriefReady</span>
+          </div>
+        </footer>
+      </div>
+    );
+  }
+
+  const unresolvedFindings = findings.filter(
+    (f) => f.type === 'Unclear' || f.type === 'Missing',
+  );
+
+  return (
     <div className="workspace-shell">
-      <header className="workspace-nav">
-        <div className="container workspace-nav-inner">
-          <Brand onClick={goLanding} />
-          <nav className="workspace-tabs" aria-label="Workspace navigation">
-            {([
-              ['overview', 'Overview', Gauge], ['analyze', 'Analyze Brief', FileText], ['findings', 'Findings', CheckCircle2],
-              ['questions', 'Questions', MessageCircle], ['scope', 'Scope Simulator', Layers3], ['final', 'Final Brief', ClipboardCopy],
-            ] as const).map(([id, label, Icon]) => <button key={id} className={'workspace-tab ' + (view === id ? 'active' : '')} onClick={() => openWorkspace(id, id === 'analyze')}><Icon size={16} /><span>{label}</span></button>)}
+      <header className="workspace-topbar">
+        <div className="workspace-topbar-inner">
+          <BrandLogo
+            onClick={() => {
+              setView('landing');
+              setMobileMenu(false);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          />
+          <nav className="workspace-nav" aria-label="Workspace navigation">
+            {navItems.map((item) => (
+              <button
+                key={item.id}
+                className={`workspace-nav-btn ${view === item.id ? 'active' : ''}`}
+                onClick={() => setView(item.id)}
+              >
+                <item.icon size={15} />
+                <span>{item.label}</span>
+              </button>
+            ))}
           </nav>
-          <div className="saved-state"><span />Saved</div>
-          <button className="menu-toggle workspace-menu-toggle" onClick={() => setMobileMenu((value) => !value)} aria-label="Toggle workspace navigation">{mobileMenu ? <X size={19} /> : <Menu size={19} />}</button>
+          <div className="workspace-status">
+            <span className={`status-dot ${backendOnline === false ? 'offline' : ''}`} />
+            <span className="workspace-status-label">
+              {backendOnline ? 'LIVE BACKEND' : backendOnline === false ? 'BACKEND OFFLINE' : 'CONNECTING'}
+            </span>
+          </div>
+          <button
+            className="mobile-menu-btn on-dark"
+            onClick={() => setMobileMenu(!mobileMenu)}
+            aria-label={mobileMenu ? 'Close workspace navigation' : 'Open workspace navigation'}
+            aria-expanded={mobileMenu}
+          >
+            {mobileMenu ? <X size={18} /> : <Menu size={18} />}
+          </button>
         </div>
-        {mobileMenu && <div className="mobile-workspace-nav container">{([
-          ['overview', 'Overview', Gauge], ['analyze', 'Analyze Brief', FileText], ['findings', 'Findings', CheckCircle2],
-          ['questions', 'Questions', MessageCircle], ['scope', 'Scope Simulator', Layers3], ['final', 'Final Brief', ClipboardCopy],
-        ] as const).map(([id, label, Icon]) => <button key={id} className={'workspace-tab ' + (view === id ? 'active' : '')} onClick={() => openWorkspace(id, id === 'analyze')}><Icon size={16} /><span>{label}</span></button>)}</div>}
+        {mobileMenu && (
+          <>
+            <div className="menu-scrim" onClick={() => setMobileMenu(false)} aria-hidden="true" />
+            <div className="mobile-drawer" role="navigation" aria-label="Workspace navigation">
+              {navItems.map((item) => (
+                <button
+                  key={item.id}
+                  className={`drawer-link ${view === item.id ? 'active' : ''}`}
+                  aria-current={view === item.id ? 'page' : undefined}
+                  onClick={() => {
+                    setView(item.id);
+                    setMobileMenu(false);
+                    window.scrollTo({ top: 0 });
+                  }}
+                >
+                  <item.icon size={18} />
+                  <span>{item.label}</span>
+                </button>
+              ))}
+              <div className="drawer-status">
+                <span className={`status-dot ${backendOnline === false ? 'offline' : ''}`} />
+                {backendOnline ? 'Live backend' : backendOnline === false ? 'Backend offline' : 'Connecting'}
+              </div>
+            </div>
+          </>
+        )}
       </header>
 
-      <main className="container workspace-main">
-        <div className="screen-content" key={view}>
-          {view === 'overview' && <>
-            <div className="screen-heading"><div><span className="eyebrow"><span className="eyebrow-line" />Workspace</span><h1>Project overview</h1><p>Readiness, open decisions and your next best action.</p></div><button className="btn btn3d btn-primary" onClick={() => openWorkspace('analyze', true)}>Analyze brief <span className="arrow"><ArrowUpRight size={15} /></span></button></div>
-            <div className="overview-top-grid">
-              <section className="readiness-panel">
-                <div className="readiness-dial" role="img" aria-label={'Brief readiness ' + counts.readiness + ' percent'}>
-                  <svg viewBox="0 0 260 160" aria-hidden="true">
-                    <path d="M26 138 A104 104 0 0 1 234 138" className="readiness-arc-track" pathLength="100" />
-                    <path d="M26 138 A104 104 0 0 1 234 138" className="readiness-arc-value" pathLength="100" style={{ strokeDasharray: counts.readiness + ' 100' }} />
-                    <text x="130" y="119" className="readiness-dial-value">{counts.readiness}%</text>
-                  </svg>
-                </div>
-                <div className="readiness-copy">
-                  <span className="micro-label">Decision readiness</span><h2>Brief readiness</h2>
-                  <strong>{counts.open} decisions left</strong><p>{openQuestions.length} questions still waiting for a reply</p>
-                  <button className="btn btn3d btn-primary btn-sm" onClick={() => openWorkspace('questions')}>Review questions <ArrowRight size={14} /></button>
-                </div>
-              </section>
-              <section className="overview-kpis" aria-label="Finding counts">
-                <Kpi label="Confirmed" value={counts.confirmed} total={counts.total} color="var(--ok-fg)" kind="ring" onClick={() => navigateFilter('Confirmed')} />
-                <Kpi label="Unclear" value={counts.unclear} total={counts.total} color="var(--un-fg)" kind="dash" onClick={() => navigateFilter('Unclear')} />
-                <Kpi label="Missing" value={counts.missing} total={counts.total} color="var(--ms-fg)" kind="gap" onClick={() => navigateFilter('Missing')} />
-                <Kpi label="AI ideas" value={counts.ai} total={counts.total} color="var(--ai-fg)" kind="orbit" onClick={() => navigateFilter('AI Suggestion')} />
-              </section>
-            </div>
-            <section className="next-actions-section">
-              <div className="section-mini-heading next-actions-heading"><div><span className="micro-label">Keep the project moving</span><h2>Next best actions</h2></div><button className="btn btn3d ghost btn-secondary btn-sm" onClick={() => openWorkspace('questions')}>Review questions <ArrowRight size={13} /></button></div>
-              {unresolvedFindings.length ? <div className="action-list">{unresolvedFindings.slice(0, 3).map((item) => <div className="action-row" key={item.id}><StatusChip status={item.type} /><div><strong>{item.title}</strong><p>{item.detail}</p></div></div>)}</div> : <p className="empty-line">No open decisions. The brief is ready for review.</p>}
-            </section>
-            <section className="workflow-section"><div className="section-mini-heading"><span className="micro-label">The process</span><h2>Workflow</h2></div><div className="workflow-stepper">
-              {workflow.map((item) => <button key={item.id} className={'workflow-step workflow-' + item.state.toLowerCase()} onClick={() => openWorkspace(item.id, item.id === 'analyze')}><span className="workflow-step-number"><item.icon size={17} /></span><span className="workflow-step-copy"><strong>{item.title}</strong><small>{item.note}</small><em>{item.state}</em></span></button>)}
-            </div></section>
-          </>}
-
-          {view === 'analyze' && <>
-            <div className="screen-heading"><div><span className="eyebrow"><span className="eyebrow-line" />Start here</span><h1>Analyze brief</h1><p>Paste a client message or email to extract requirements, gaps and questions.</p></div></div>
-            <div className={'analyze-layout' + (isAnalyzing ? ' is-analyzing' : '')}>
-              <section className="card analyze-card"><div className="card-heading"><div><span className="micro-label">Original source</span><h2>Client message</h2><p>Original wording is preserved for evidence tracking.</p></div></div>
-                <div className="example-picker" role="group" aria-label="Choose an example brief">
-                  <span className="micro-label">Try an example</span>
-                  <div className="example-segment">
-                    <button className={selectedExample === 'coffee' ? 'active coffee' : 'coffee'} onClick={() => { setSelectedExample('coffee'); updateDraft(sampleBrief); }}><Coffee size={15} />Coffee</button>
-                    <button className={selectedExample === 'fitness' ? 'active fitness' : 'fitness'} onClick={() => { setSelectedExample('fitness'); updateDraft('We need a simple mobile app for our local fitness studio. Members should book classes, view their schedules, and receive reminders. We want it launched before the new season, but we have not decided how payments or cancellations should work.'); }}><Dumbbell size={15} />Fitness</button>
-                    <button className={selectedExample === 'saas' ? 'active saas' : 'saas'} onClick={() => { setSelectedExample('saas'); updateDraft('We need a dashboard for our sales team to track leads, pipeline value, and monthly performance. It should connect to our existing CRM, show useful reports, and be easy for managers to use. We need an initial release soon, but access rules and exact integrations are still open.'); }}><PanelsTopLeft size={15} />SaaS</button>
-                  </div>
-                </div>
-                <textarea ref={analyzeTextareaRef} className="brief-input" value={briefText} onChange={(event) => { setSelectedExample('custom'); updateDraft(event.target.value); }} aria-label="Client brief text" />
-                <div className="quick-scan analyze-quick-scan" aria-live="polite"><div><span className="micro-label">Quick scan · local word check</span><span className="quick-scan-disclaimer">Not an AI assessment</span></div><p><strong>{scan.words}</strong> words <span className="quick-scan-divider">/</span> Vague wording: {scan.vague.length ? scan.vague.map((word) => <u key={word}>{word}</u>) : <span className="quick-scan-clear">No matches found</span>}</p></div>
-                <div className="analyze-footer"><span>Original message · {scan.words} words</span><button ref={analyzeButtonRef} className="btn btn3d btn-primary" disabled={isAnalyzing} onClick={handleAnalyze}>{isAnalyzing ? <><span className="loading-dots"><i /><i /><i /></span> Analyzing</> : <>Analyze brief <Sparkles size={15} /></>}</button></div>
-                {apiError && <p className="error-message" role="alert">{apiError}</p>}
-              </section>
-              <aside className="analysis-steps-card"><span className="micro-label">Evidence first</span><h2>How analysis works</h2>
-                <FlowLine compact activeStep={isAnalyzing ? Math.min(analysisStep, 3) : undefined} steps={[
-                  { title: 'Extract intent', text: 'Identify goals and constraints.' },
-                  { title: 'Link evidence', text: 'Tie every finding to client wording.' },
-                  { title: 'Check ambiguity', text: 'Separate unclear and missing details.' },
-                  { title: 'Shape scope', text: 'Prepare questions and delivery boundaries.' },
-                ]} />
-                <p className="analysis-note">No requirement is marked confirmed without supporting evidence.</p></aside>
-            </div>
-          </>}
-
-          {view === 'findings' && <>
-            <div className="screen-heading"><div><span className="eyebrow"><span className="eyebrow-line" />Evidence review</span><h1>Findings</h1><p>Requirements backed by what the client actually said.</p></div></div>
-            <div className="findings-toolbar">
-              <div className="findings-kpis" aria-label="Filter findings by status">
-                <Kpi label="All" value={counts.total} total={counts.total} color="var(--ink)" kind="ring" active={activeFilter === 'All'} onClick={() => setFindingFilter('All')} />
-                <Kpi label="Confirmed" value={counts.confirmed} total={counts.total} color="var(--ok-fg)" kind="ring" active={activeFilter === 'Confirmed'} onClick={() => setFindingFilter('Confirmed')} />
-                <Kpi label="Unclear" value={counts.unclear} total={counts.total} color="var(--un-fg)" kind="dash" active={activeFilter === 'Unclear'} onClick={() => setFindingFilter('Unclear')} />
-                <Kpi label="Missing" value={counts.missing} total={counts.total} color="var(--ms-fg)" kind="gap" active={activeFilter === 'Missing'} onClick={() => setFindingFilter('Missing')} />
-                <Kpi label="AI ideas" value={counts.ai} total={counts.total} color="var(--ai-fg)" kind="orbit" active={activeFilter === 'AI Suggestion'} onClick={() => setFindingFilter('AI Suggestion')} />
+      <main className="workspace-main">
+        {view === 'overview' && (
+          <>
+            <div className="workspace-page-header">
+              <div>
+                <h1>Project overview</h1>
+                <p>
+                  {backendState
+                    ? `Active ${backendState.domain} brief with ${findings.length} findings and ${questions.filter((q) => !q.answered).length} open questions.`
+                    : 'Review project readiness, unresolved requirements, and your next best action.'}
+                </p>
               </div>
-              <label className="search-field"><Search size={16} /><input value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder="Search findings" aria-label="Search findings" /></label>
+              <button className="btn btn-primary" onClick={() => openWorkspace('analyze')}>
+                Analyze brief <ArrowUpRight size={16} />
+              </button>
             </div>
-            <div className="findings-layout">
-              <section className="card findings-list" aria-label="Findings list">
-                {filteredFindings.length ? filteredFindings.map((item) => <button key={item.id} className={'finding-list-row ' + (selectedFinding?.id === item.id ? 'selected' : '')} onClick={() => setSelectedFindingId(item.id)}><StatusDot status={item.type} /><strong>{item.title}</strong><span className={'list-status list-status-' + item.type.toLowerCase().replace(' ', '-')}>{item.type === 'AI Suggestion' ? 'AI idea' : item.type}</span></button>) : <div className="list-empty">No findings in this group.<button className="text-button" onClick={() => { setSearchText(''); setFindingFilter('All'); }}>Show all</button></div>}
-              </section>
-              {selectedFinding && <aside className="finding-detail-card" key={selectedFinding.id}><StatusChip status={selectedFinding.type} /><h2>{selectedFinding.title}</h2><span className="micro-label">What we found</span><p>{selectedFinding.detail}</p><span className="micro-label">Client said</span>{selectedFinding.quote ? <blockquote>“{selectedFinding.quote}”</blockquote> : <p className="quote-missing">Not mentioned by the client.</p>}
-                <span className="micro-label">Question status</span>
-                {questions.find((question) => question.findingId === selectedFinding.id) ? (questions.find((question) => question.findingId === selectedFinding.id)?.answered ? <p className="related-question">Answered: {questions.find((question) => question.findingId === selectedFinding.id)?.text}</p> : <p className="related-question">{questions.find((question) => question.findingId === selectedFinding.id)?.text}</p>) : <div className="question-missing"><span>No question yet</span><button className="text-button" onClick={() => questionForFinding(selectedFinding)}>Add question <ArrowRight size={13} /></button></div>}
-                <span className="micro-label">Suggested next step</span><p>{selectedFinding.type === 'Confirmed' ? 'Keep this requirement in the launch scope and preserve its evidence.' : selectedFinding.type === 'AI Suggestion' ? 'Discuss this proposal with the client before adding it to agreed scope.' : 'Ask the client for the missing detail before confirming the scope.'}</p>
-                <div className="detail-actions"><button className={'btn btn3d ghost btn-secondary btn-sm' + (scopeItems.find((item) => item.id === selectedFinding.id)?.column === 'phase1' ? ' btn-selected' : '')} aria-pressed={scopeItems.find((item) => item.id === selectedFinding.id)?.column === 'phase1'} onClick={() => { void moveScope(selectedFinding.id, 'phase1'); }}>Add to Phase 1 <Check size={13} /></button><button className={'btn btn3d ghost btn-secondary btn-sm' + (scopeItems.find((item) => item.id === selectedFinding.id)?.column === 'phase2' ? ' btn-selected' : '')} aria-pressed={scopeItems.find((item) => item.id === selectedFinding.id)?.column === 'phase2'} onClick={() => { void moveScope(selectedFinding.id, 'phase2'); }}>Add to Phase 2 <Check size={13} /></button></div>
-              </aside>}
-            </div>
-          </>}
 
-          {view === 'questions' && <>
-            <div className="screen-heading"><div><span className="eyebrow"><span className="eyebrow-line" />Client alignment</span><h1>Clarification questions</h1><p>Ask the client these, then paste their replies back.</p></div></div>
-            <div className="question-progress"><div><strong>{answeredCount} of {questions.length} answered</strong><div className="progress-track" role="progressbar" aria-valuemin={0} aria-valuemax={questions.length} aria-valuenow={answeredCount}><span style={{ width: (questions.length ? answeredCount / questions.length * 100 : 100) + '%' }} /></div></div><div className="progress-actions"><button className="btn btn3d ghost btn-secondary btn-sm" onClick={() => copyText(openQuestions.map((item, index) => (index + 1) + '. ' + item.text).join('\n'), 'Questions copied')}>Copy all questions</button><button className="btn btn3d btn-primary btn-sm" onClick={() => copyText(messageToClient, 'Email draft copied')}>Copy as email</button></div></div>
-            <div className="questions-layout">
-              <section className="question-stack">
-                {questions.map((question, index) => <article className={'question-card ' + (question.answered ? 'answered' : '')} key={question.id}>
-                  <div className="question-card-head"><span className="question-number">{String(index + 1).padStart(2, '0')}</span><h3>{question.text}</h3><button className="icon-button" title="Copy question" aria-label="Copy question" onClick={() => copyText(question.text, 'Question copied')}><Copy size={16} /></button></div>
-                  <p className="question-reason">{question.reason}</p>
-                  {question.answered ? <div className="reply-saved"><span><CheckCircle2 size={15} />Answered</span><blockquote>{question.answer}</blockquote></div> : <div className="reply-input-row"><input value={replyDrafts[question.id] ?? ''} onChange={(event) => setReplyDrafts((current) => ({ ...current, [question.id]: event.target.value }))} onKeyDown={(event) => { if (event.key === 'Enter') void handleSendReply(question.id); }} placeholder="Paste the client's reply" aria-label="Client reply" /><button className="btn btn3d btn-primary btn-sm" disabled={isSaving} onClick={() => void handleSendReply(question.id)}>Save reply <Check size={14} /></button></div>}
-                </article>)}
-                <div className="add-question-row"><input value={newQuestion} onChange={(event) => setNewQuestion(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && addQuestion()} placeholder="Add your own question" /><button className="btn btn3d ghost btn-secondary btn-sm" onClick={addQuestion}><Plus size={15} />Add question</button></div>
-                {apiError && <p className="error-message">{apiError}</p>}
-              </section>
-              <aside className="client-message-card"><span className="micro-label">Share with your client</span><h2>Message to client</h2><div className="message-preview">{messageToClient}</div><div className="message-actions"><button className="btn btn3d btn-primary btn-sm" onClick={() => copyText(messageToClient, 'Message copied')}><ClipboardCopy size={14} />Copy message</button><a className="btn btn3d ghost btn-secondary btn-sm" href={'mailto:?subject=Quick%20questions%20about%20your%20project&body=' + encodeURIComponent(messageToClient)}><Mail size={14} />Open in email</a><a className="btn btn3d ghost btn-secondary btn-sm" href={'https://wa.me/?text=' + encodeURIComponent(messageToClient)} target="_blank" rel="noopener noreferrer"><Send size={14} />Send on WhatsApp</a></div></aside>
+            <div className="readiness-row">
+              <div className="readiness-cell readiness-confirmed">
+                <span>Confirmed</span>
+                <b>{counts.Confirmed}</b>
+              </div>
+              <div className="readiness-cell readiness-unclear">
+                <span>Unclear</span>
+                <b>{counts.Unclear}</b>
+              </div>
+              <div className="readiness-cell readiness-missing">
+                <span>Missing</span>
+                <b>{counts.Missing}</b>
+              </div>
+              <div className="readiness-cell readiness-suggestion">
+                <span>AI suggestions</span>
+                <b>{counts['AI Suggestion']}</b>
+              </div>
             </div>
-          </>}
 
-          {view === 'scope' && <>
-            <div className="screen-heading"><div><span className="eyebrow"><span className="eyebrow-line" />Delivery boundaries</span><h1>Scope simulator</h1><p>Drag each item into Phase 1 or Phase 2, or decide it later.</p></div><button className="btn btn3d ghost btn-secondary" onClick={resetScope}><RotateCcw size={15} />Reset</button></div>
-            <div className="status-kpi-row" aria-label="Finding status counts">
-              <Kpi label="Confirmed" value={counts.confirmed} total={counts.total} color="var(--ok-fg)" kind="ring" onClick={() => navigateFilter('Confirmed')} />
-              <Kpi label="Unclear" value={counts.unclear} total={counts.total} color="var(--un-fg)" kind="dash" onClick={() => navigateFilter('Unclear')} />
-              <Kpi label="Missing" value={counts.missing} total={counts.total} color="var(--ms-fg)" kind="gap" onClick={() => navigateFilter('Missing')} />
-              <Kpi label="AI ideas" value={counts.ai} total={counts.total} color="var(--ai-fg)" kind="orbit" onClick={() => navigateFilter('AI Suggestion')} />
+            <div className="overview-grid">
+              <section className="panel">
+                <h2 className="panel-title">Workflow</h2>
+                <p className="panel-subtitle">Move from raw client message to an agreed brief.</p>
+                <div className="flow-list">
+                  {navItems.slice(1).map((item, idx) => (
+                    <button key={item.id} className="flow-row" onClick={() => openWorkspace(item.id)}>
+                      <div className="flow-row-left">
+                        <item.icon size={16} />
+                        <div>
+                          <b>{item.label}</b>
+                          <small>
+                            {
+                              [
+                                'Paste and analyze the client message',
+                                'Inspect confirmed, unclear, and missing items',
+                                'Ask questions and process client replies',
+                                'Organize Phase 1 and Phase 2 deliverables',
+                                'Review and export the final document',
+                              ][idx]
+                            }
+                          </small>
+                        </div>
+                      </div>
+                      <ArrowRight size={15} />
+                    </button>
+                  ))}
+                </div>
+              </section>
+
+              <section className="panel">
+                <h2 className="panel-title">Next best action</h2>
+                <p className="panel-subtitle">Unresolved items that need a decision.</p>
+                <div className="attention-list">
+                  {unresolvedFindings.length === 0 ? (
+                    <div className="empty-state">All current findings are resolved.</div>
+                  ) : (
+                    unresolvedFindings.slice(0, 2).map((f, idx) => (
+                      <div key={f.id} className="attention-item">
+                        <span className={`status-label ${findingStatusClass[f.type]}`}>{f.type}</span>
+                        <b>{f.title}</b>
+                        <p>{f.detail}</p>
+                        <button
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => openWorkspace(idx === 0 ? 'questions' : 'findings')}
+                        >
+                          {idx === 0 ? 'Review questions' : 'View finding'} <ArrowRight size={14} />
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </section>
             </div>
-            <div className="scope-board">
-              {([
-                { id: 'decision' as ScopeColumn, title: 'Needs a decision', note: 'Resolve this before agreeing the scope.', tone: 'unclear', items: decisionItems },
-                { id: 'phase1' as ScopeColumn, title: 'Phase 1 · Required for launch', note: 'Confirmed launch requirements.', tone: 'confirmed', items: phaseOne },
-                { id: 'phase2' as ScopeColumn, title: 'Phase 2 · Optional / later', note: 'Ideas and enhancements to defer.', tone: 'ai', items: phaseTwo },
-              ]).map((column) => (
-                <section className={'scope-column scope-' + column.tone} key={column.id} aria-label={column.title} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); const id = event.dataTransfer.getData('text/plain'); if (id) void moveScope(id, column.id); }}>
-                  <header><div><h2>{column.title}</h2><p>{column.note}</p></div></header>
-                  <div className="scope-items">
-                    {column.items.length ? column.items.map((item) => <article className="scope-item" key={item.id} draggable onDragStart={(event) => { event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', item.id); }}>
-                      <div className="scope-item-top"><StatusChip status={item.status} /><GripVertical size={17} aria-hidden="true" /></div><strong>{item.title}</strong><p>{item.note}</p>
-                      <div className="scope-moves">{column.id !== 'phase1' && <button onClick={() => void moveScope(item.id, 'phase1')}>→ Phase 1</button>}{column.id !== 'phase2' && <button onClick={() => void moveScope(item.id, 'phase2')}>→ Phase 2</button>}{column.id !== 'decision' && <button onClick={() => void moveScope(item.id, 'decision')}>Needs decision</button>}</div>
-                    </article>) : <div className="scope-empty"><Layers3 size={23} /><span>Drop items here or use a move action</span></div>}
+          </>
+        )}
+
+        {view === 'analyze' && (
+          <>
+            <div className="workspace-page-header">
+              <div>
+                <h1>Analyze brief</h1>
+                <p>Paste a client message or email to extract requirements, gaps, and clarifying questions.</p>
+              </div>
+              <span className="word-meta">
+                {backendState ? `Domain: ${backendState.domain}` : 'Ready to analyze'}
+              </span>
+            </div>
+
+            <div className="analyze-grid">
+              <section className="panel">
+                <h2 className="panel-title">Client message</h2>
+                <p className="panel-subtitle">Original wording is preserved for evidence tracking.</p>
+                <textarea
+                  className="brief-textarea"
+                  value={briefText}
+                  onChange={(e) => {
+                    setBriefText(e.target.value);
+                    setAnalysisShown(false);
+                  }}
+                  aria-label="Client brief text"
+                />
+                <div className="editor-actions">
+                  <span className="word-meta">
+                    {briefText.trim().split(/\s+/).filter(Boolean).length} words
+                  </span>
+                  <button className="btn btn-primary" onClick={handleAnalyze} disabled={isAnalyzing}>
+                    {isAnalyzing ? 'Analyzing...' : 'Analyze brief'} <Sparkles size={15} />
+                  </button>
+                </div>
+                {apiError && <div className="notice-box error">{apiError}</div>}
+                {analysisShown && !apiError && (
+                  <div className="notice-box">
+                    <span>
+                      Analysis complete. Extracted {findings.length} findings and {questions.length}{' '}
+                      clarification questions.
+                    </span>
+                    <button className="btn btn-quiet btn-sm" onClick={() => openWorkspace('findings')}>
+                      View findings <ArrowRight size={14} />
+                    </button>
                   </div>
-                </section>
+                )}
+              </section>
+
+              <aside className="panel">
+                <h2 className="panel-title">How analysis works</h2>
+                <p className="panel-subtitle" style={{ marginTop: '8px' }}>
+                  Confirmed requirements always point back to exact client quotes. Unclear or missing
+                  details become targeted clarification questions.
+                </p>
+              </aside>
+            </div>
+          </>
+        )}
+
+        {view === 'findings' && (
+          <>
+            <div className="workspace-page-header">
+              <div>
+                <h1>Findings</h1>
+                <p>Evidence-backed requirements separated from unclear items, gaps, and suggestions.</p>
+              </div>
+              <span className="word-meta">{findings.length} total</span>
+            </div>
+
+            <div className="filter-bar">
+              {(['All', 'Confirmed', 'Unclear', 'Missing', 'AI Suggestion'] as const).map((filter) => (
+                <button
+                  key={filter}
+                  className={`filter-tab ${activeFilter === filter ? 'active' : ''}`}
+                  onClick={() => setActiveFilter(filter)}
+                >
+                  {filter}
+                </button>
               ))}
             </div>
-          </>}
 
-          {view === 'final' && <>
-            <div className="screen-heading final-heading"><div><span className="eyebrow"><span className="eyebrow-line" />Project document</span><h1>Final brief</h1><p>A one-page summary ready for client sign-off.</p></div><div className="final-actions"><button className="btn btn3d ghost btn-secondary" onClick={() => copyText(markdownBrief(), 'Markdown copied')}>Copy Markdown</button><button className="btn btn3d ghost btn-secondary" onClick={() => window.print()}>Print / PDF</button><button className="btn btn3d btn-primary" onClick={() => void exportBrief()}><Download size={15} />Export</button></div></div>
-            <div className="status-kpi-row" aria-label="Finding status counts">
-              <Kpi label="Confirmed" value={counts.confirmed} total={counts.total} color="var(--ok-fg)" kind="ring" onClick={() => navigateFilter('Confirmed')} />
-              <Kpi label="Unclear" value={counts.unclear} total={counts.total} color="var(--un-fg)" kind="dash" onClick={() => navigateFilter('Unclear')} />
-              <Kpi label="Missing" value={counts.missing} total={counts.total} color="var(--ms-fg)" kind="gap" onClick={() => navigateFilter('Missing')} />
-              <Kpi label="AI ideas" value={counts.ai} total={counts.total} color="var(--ai-fg)" kind="orbit" onClick={() => navigateFilter('AI Suggestion')} />
+            <div className="findings-stack">
+              {filteredFindings.map((finding) => (
+                <article className={`finding-card ${findingCardClass[finding.type]}`} key={finding.id}>
+                  <button
+                    className="finding-trigger"
+                    onClick={() => setDetailFinding(detailFinding === finding.id ? null : finding.id)}
+                  >
+                    <div className="finding-body">
+                      <div className="finding-head">
+                        <b>{finding.title}</b>
+                        <span className={`status-label ${findingStatusClass[finding.type]}`}>
+                          {finding.type}
+                        </span>
+                      </div>
+                      <p className="finding-detail">{finding.detail}</p>
+                      {finding.quote && <span className="finding-quote">{finding.quote}</span>}
+                    </div>
+                    <ChevronDown
+                      size={16}
+                      style={{
+                        transform: detailFinding === finding.id ? 'rotate(180deg)' : 'none',
+                        transition: 'transform 160ms ease',
+                      }}
+                    />
+                  </button>
+                  {detailFinding === finding.id && (
+                    <div className="finding-expanded">
+                      <strong>{finding.source ?? 'No client evidence attached'}</strong>
+                      <p style={{ marginTop: '4px' }}>
+                        {finding.type === 'AI Suggestion'
+                          ? 'Proposal only. Confirm with the client before adding to agreed scope.'
+                          : finding.type === 'Missing'
+                            ? 'No supporting client statement is available yet.'
+                            : 'Backed by the client wording shown above.'}
+                      </p>
+                    </div>
+                  )}
+                </article>
+              ))}
             </div>
-            {!findings.length ? <section className="card no-brief"><h2>No brief yet.</h2><p>Analyze a client message to generate one.</p><button className="btn btn3d btn-primary" onClick={() => openWorkspace('analyze', true)}>Analyze a brief <ArrowRight size={15} /></button></section> : <article className="brief-paper paper">
-              <div className="brief-eyebrow"><span>PROJECT BRIEF · {today}</span><span className={'brief-status ' + (counts.open ? 'draft' : 'ready')}>{counts.open ? 'Draft · ' + counts.open + ' open decisions' : 'Ready for sign-off'}</span></div>
-              <h2>{projectTitle}</h2><p className="brief-subtitle">Project brief · prepared for review</p>
-              <div className="brief-readiness"><div><span className="micro-label">Readiness</span><strong>{counts.readiness}%</strong><span>{counts.open} decisions remain</span></div><div className="brief-readiness-track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={counts.readiness}><span style={{ width: counts.readiness + '%' }} /></div></div>
-              <div className="brief-checklist">
-                <Checklist title="Agreed" emptyText="No confirmed requirements yet." items={findings.filter((item) => item.type === 'Confirmed').map((item) => ({ id: item.id, title: item.title, detail: item.detail, done: true, status: item.type }))} />
-                <Checklist title="To decide" emptyText="No open decisions. The brief is ready for review." items={unresolvedFindings.map((item) => ({ id: item.id, title: item.title, detail: item.detail, done: false, status: item.type, question: questions.find((question) => question.findingId === item.id && !question.answered)?.text }))} onAddQuestion={(id) => { const finding = findings.find((item) => item.id === id); if (finding) questionForFinding(finding); }} />
+          </>
+        )}
+
+        {view === 'questions' && (
+          <>
+            <div className="workspace-page-header">
+              <div>
+                <h1>Clarification questions</h1>
+                <p>Turn ambiguity into focused client replies that update your findings.</p>
               </div>
-              <div className="brief-phase-grid">
-                <Checklist title="Phase 1 · Required" emptyText="No Phase 1 items yet." items={phaseOne.map((item) => ({ id: item.id, title: item.title, detail: item.note, done: true, status: item.status }))} />
-                <Checklist title="Phase 2 · Later" emptyText="No Phase 2 items yet." items={phaseTwo.map((item) => ({ id: item.id, title: item.title, detail: item.note, done: true, status: item.status }))} />
+              <span className="word-meta">
+                {questions.filter((q) => !q.answered).length} open
+              </span>
+            </div>
+
+            <div className="questions-grid">
+              <div className="question-stack">
+                {questions.map((question) => (
+                  <article
+                    key={question.id}
+                    className={`question-card ${question.answered ? 'answered' : ''}`}
+                  >
+                    <div className="question-top">
+                      <div>
+                        <b>{question.text}</b>
+                        <p>{question.reason}</p>
+                      </div>
+                      {question.answered && (
+                        <span className="status-label status-confirmed">Answered</span>
+                      )}
+                    </div>
+                    {question.answer && (
+                      <div className="client-reply-box">
+                        <span>Client reply</span>
+                        {question.answer}
+                      </div>
+                    )}
+                    {!question.answered && (
+                      <div className="reply-form">
+                        <input
+                          className="text-input"
+                          value={replyDrafts[question.id] ?? ''}
+                          onChange={(e) =>
+                            setReplyDrafts((prev) => ({ ...prev, [question.id]: e.target.value }))
+                          }
+                          onKeyDown={(e) => e.key === 'Enter' && handleSendReply(question.id)}
+                          placeholder="Paste or type client reply..."
+                          aria-label={`Reply to ${question.text}`}
+                        />
+                        <button
+                          className="btn btn-primary btn-sm"
+                          disabled={isSaving}
+                          onClick={() => handleSendReply(question.id)}
+                        >
+                          {isSaving ? 'Sending...' : 'Send reply'}
+                        </button>
+                      </div>
+                    )}
+                  </article>
+                ))}
+
+                <div className="reply-form">
+                  <input
+                    className="text-input"
+                    value={newQuestion}
+                    onChange={(e) => setNewQuestion(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && addQuestion()}
+                    placeholder="Add a custom clarification question..."
+                    aria-label="New clarification question"
+                  />
+                  <button className="btn btn-secondary btn-sm" onClick={addQuestion}>
+                    <Plus size={15} /> Add question
+                  </button>
+                </div>
               </div>
-            </article>}
-          </>}
-        </div>
+
+              <aside className="panel">
+                <h2 className="panel-title">Closing gaps</h2>
+                <p className="panel-subtitle" style={{ marginTop: '8px' }}>
+                  Each reply is re-analyzed by the backend to update confirmed requirements and
+                  resolve open questions.
+                </p>
+              </aside>
+            </div>
+          </>
+        )}
+
+        {view === 'scope' && (
+          <>
+            <div className="workspace-page-header">
+              <div>
+                <h1>Scope simulator</h1>
+                <p>Organize deliverables between Phase 1 launch essentials and Phase 2 enhancements.</p>
+              </div>
+              <span className="word-meta">
+                {scopeItems.filter((i) => i.included).length} required
+              </span>
+            </div>
+
+            <div className="scope-grid">
+              {([1, 2] as const).map((phase) => {
+                const phaseItems = scopeItems.filter((item) => item.phase === phase);
+                return (
+                  <section className="scope-column" key={phase}>
+                    <div className="scope-col-header">
+                      <div>
+                        <span>Phase 0{phase}</span>
+                        <h3>{phase === 1 ? 'Required for launch' : 'Optional / deferred'}</h3>
+                      </div>
+                      <span className="word-meta">{phaseItems.length} items</span>
+                    </div>
+
+                    {phaseItems.length === 0 ? (
+                      <div className="empty-state">
+                        No deliverables in Phase {phase}. Analyze a brief with concrete features or
+                        confirm requirements in Questions to populate scope.
+                      </div>
+                    ) : (
+                      phaseItems.map((item) => (
+                        <article
+                          key={item.id}
+                          className={`scope-item ${!item.included ? 'excluded' : ''}`}
+                        >
+                          <button
+                            className={`scope-check ${item.included ? 'checked' : ''}`}
+                            onClick={() => toggleScope(item.id)}
+                            aria-label={item.included ? 'Mark optional' : 'Mark required'}
+                          >
+                            {item.included && <Check size={13} />}
+                          </button>
+                          <div className="scope-item-copy">
+                            <b>{item.title}</b>
+                            <p>{item.note}</p>
+                          </div>
+                          <button
+                            className="btn btn-quiet btn-sm"
+                            title={phase === 1 ? 'Move to Phase 2' : 'Move to Phase 1'}
+                            onClick={() => moveScope(item.id, phase === 1 ? 2 : 1)}
+                          >
+                            {phase === 1 ? <ArrowRight size={15} /> : <ArrowLeft size={15} />}
+                          </button>
+                        </article>
+                      ))
+                    )}
+                  </section>
+                );
+              })}
+            </div>
+          </>
+        )}
+
+        {view === 'final' && (
+          <>
+            <div className="workspace-page-header">
+              <div>
+                <h1>Final brief</h1>
+                <p>Structured project document ready for client review and sign-off.</p>
+              </div>
+              <button className="btn btn-primary" onClick={exportBrief}>
+                <Download size={15} /> Export brief
+              </button>
+            </div>
+
+            <article className="brief-document">
+              <div className="brief-doc-header">
+                <span className="section-eyebrow">Project brief</span>
+                <h2>{backendState ? `${backendState.domain} project brief` : 'Sample project brief'}</h2>
+                <p className="panel-subtitle">
+                  {backendState
+                    ? 'Generated from live backend analysis and client replies.'
+                    : 'Analyze a brief to generate a live project document.'}
+                </p>
+              </div>
+
+              <div className="brief-doc-section">
+                <h3>01. Confirmed requirements ({counts.Confirmed})</h3>
+                {findings.filter((f) => f.type === 'Confirmed').length === 0 ? (
+                  <p className="panel-subtitle">No confirmed requirements yet.</p>
+                ) : (
+                  findings
+                    .filter((f) => f.type === 'Confirmed')
+                    .map((f) => (
+                      <div className="brief-doc-row" key={f.id}>
+                        <b>{f.title}</b>
+                        <p>{f.detail}</p>
+                      </div>
+                    ))
+                )}
+              </div>
+
+              <div className="brief-doc-section">
+                <h3>02. Unresolved decisions ({counts.Unclear + counts.Missing})</h3>
+                {unresolvedFindings.length === 0 ? (
+                  <p className="panel-subtitle">No unresolved decisions.</p>
+                ) : (
+                  unresolvedFindings.map((f) => (
+                    <div className="brief-doc-row" key={f.id}>
+                      <b>{f.title}</b>
+                      <p>{f.detail}</p>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="brief-doc-section">
+                <h3>03. Proposed scope ({scopeItems.filter((i) => i.included).length} required)</h3>
+                {scopeItems.filter((i) => i.included).length === 0 ? (
+                  <p className="panel-subtitle">No scope items finalized yet.</p>
+                ) : (
+                  scopeItems
+                    .filter((i) => i.included)
+                    .map((i) => (
+                      <div className="brief-doc-row" key={i.id}>
+                        <b>
+                          Phase {i.phase}: {i.title}
+                        </b>
+                        <p>{i.note}</p>
+                      </div>
+                    ))
+                )}
+              </div>
+            </article>
+          </>
+        )}
       </main>
-      {toast && <div className="toast" role="status"><CheckCircle2 size={15} />{toast}</div>}
+
+      <footer className="workspace-footer">
+        <span>BriefReady</span>
+        <span>{backendOnline ? 'CONNECTED TO BACKEND' : 'BACKEND OFFLINE'}</span>
+      </footer>
+
+      {toast && (
+        <div className="toast">
+          <CheckCircle2 size={16} />
+          <span>{toast}</span>
+        </div>
+      )}
     </div>
   );
 }
